@@ -1,0 +1,2393 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Portal - Teacher Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom styles from original code */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 16px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s ease-in-out;
+            max-width: 350px;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 50;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Tabs */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .tab-button.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        /* Custom File Upload */
+        .file-upload {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-upload input[type=file] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Status Badges */
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Progress Bar */
+        .progress-bar {
+            height: 8px;
+            background-color: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+            transition: width 0.3s ease;
+        }
+
+        /* Form improvements */
+        .form-tab-container {
+            min-height: 500px;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 640px) {
+            .modal-content {
+                width: 95%;
+                max-height: 85vh;
+                margin: 10px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr !important;
+            }
+
+            .tab-buttons {
+                flex-wrap: wrap;
+            }
+
+            .tab-button {
+                flex: 1;
+                min-width: 120px;
+                text-align: center;
+                padding: 12px 8px !important;
+                font-size: 14px;
+            }
+        }
+
+        .section {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        /* Teacher specific styles */
+        .teacher-card {
+            transition: all 0.3s ease;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .teacher-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .expertise-tag {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #e0f2fe;
+            color: #0369a1;
+            border-radius: 20px;
+            font-size: 12px;
+            margin: 2px;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+    <!-- Toast Container -->
+    <div id="toastContainer"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-white bg-opacity-80 z-50 flex items-center justify-center">
+        <div class="spinner"></div>
+        <span class="ml-3 text-lg font-semibold text-gray-700">Loading...</span>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-[#1C4D8D] text-white shadow-lg sticky top-0 z-40">
+        <div class="flex items-center justify-between px-4 lg:px-6 py-4">
+            <div class="flex items-center space-x-4">
+                <a href="dashboard.html" class="text-white hover:bg-white/10 p-2 rounded-lg transition-all duration-200">
+                    <i class="fas fa-arrow-left text-xl"></i>
+                </a>
+                <div class="flex items-center space-x-3">
+                    <div class="h-16 w-16 bg-white rounded-full flex items-center justify-center">
+                        <i class="fas fa-chalkboard-teacher text-3xl text-purple-600"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">Teacher Management</h1>
+                        <p class="text-sm text-blue-200">School Portal Pro</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <div class="hidden md:block">
+                    <div class="text-right">
+                        <p class="text-sm font-semibold" id="adminName">Admin User</p>
+                        <p class="text-xs text-blue-200">Super Administrator</p>
+                    </div>
+                </div>
+
+                <!-- Logout Button -->
+                <button id="logoutBtn" class="p-2 hover:bg-white/10 rounded-lg transition-all duration-200">
+                    <i class="fas fa-sign-out-alt text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="p-4 lg:p-6">
+        <!-- Check URL parameters to show appropriate section -->
+        <div id="allTeachersSection" class="section">
+            <!-- Page Header -->
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8">
+                <div>
+                    <h2 class="text-2xl lg:text-3xl font-bold text-gray-800">Teacher Management</h2>
+                    <p class="text-gray-600 mt-2">Manage all teacher records, view details, and perform actions</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 mt-4 lg:mt-0">
+                    <button onclick="exportTeachers()"
+                        class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 text-sm font-medium">
+                        <i class="fas fa-download mr-2"></i>Export
+                    </button>
+                    <button onclick="window.location.href='?action=add'"
+                        class="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 text-sm font-medium">
+                        <i class="fas fa-plus mr-2"></i>Add New Teacher
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+                            <i class="fas fa-chalkboard-teacher text-purple-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Total Teachers</p>
+                            <p class="text-2xl font-bold text-gray-800" id="totalTeachersCount">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                            <i class="fas fa-check-circle text-green-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Active Teachers</p>
+                            <p class="text-2xl font-bold text-gray-800" id="activeTeachersCount">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                            <i class="fas fa-graduation-cap text-blue-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Avg. Experience</p>
+                            <p class="text-2xl font-bold text-gray-800" id="avgExperience">0 yrs</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="h-12 w-12 bg-yellow-100 rounded-lg flex items-center justify-center mr-4">
+                            <i class="fas fa-star text-yellow-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Avg. Rating</p>
+                            <p class="text-2xl font-bold text-gray-800" id="avgRating">0.0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters and Search -->
+            <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Search Teachers</label>
+                        <div class="relative">
+                            <input type="text" id="searchTeacher" placeholder="Name, ID, or Subject..."
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Department</label>
+                        <select id="filterDepartment"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            <option value="">All Departments</option>
+                            <option value="Science">Science</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="English">English</option>
+                            <option value="Social Studies">Social Studies</option>
+                            <option value="Languages">Languages</option>
+                            <option value="Physical Education">Physical Education</option>
+                            <option value="Arts">Arts</option>
+                            <option value="Computer Science">Computer Science</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Employment Type</label>
+                        <select id="filterEmploymentType"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            <option value="">All Types</option>
+                            <option value="Permanent">Permanent</option>
+                            <option value="Contract">Contract</option>
+                            <option value="Part-time">Part-time</option>
+                            <option value="Visiting">Visiting</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Teacher Status</label>
+                        <select id="filterTeacherStatus"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            <option value="">All Status</option>
+                            <option value="Active">Active</option>
+                            <option value="On Leave">On Leave</option>
+                            <option value="Retired">Retired</option>
+                            <option value="Resigned">Resigned</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers Table -->
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full responsive-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    <input type="checkbox" id="selectAllTeachers" class="rounded border-gray-300">
+                                </th>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    Teacher Details</th>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    Department & Subjects</th>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    Contact Info</th>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    Status</th>
+                                <th
+                                    class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                    Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacherTableBody" class="divide-y divide-gray-200">
+                            <!-- Will be populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Table Footer -->
+                <div class="px-4 lg:px-6 py-4 border-t border-gray-200 bg-gray-50">
+                    <div class="flex flex-col lg:flex-row justify-between items-center">
+                        <div class="text-sm text-gray-700 mb-4 lg:mb-0">
+                            Showing <span id="startCount">0</span> to <span id="endCount">0</span> of <span
+                                id="totalCount">0</span> teachers
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="previousPage()"
+                                class="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                                id="prevBtn">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <div class="flex space-x-1" id="pageNumbers">
+                                <!-- Page numbers will be generated here -->
+                            </div>
+                            <button onclick="nextPage()"
+                                class="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                                id="nextBtn">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Teacher Section -->
+        <div id="addTeacherSection" class="section hidden">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8">
+                <div>
+                    <h2 class="text-2xl lg:text-3xl font-bold text-gray-800">Add New Teacher</h2>
+                    <p class="text-gray-600 mt-2">Complete the form below to register a new teacher</p>
+                </div>
+                <button onclick="window.location.href='teachers-management.html'"
+                    class="mt-4 lg:mt-0 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back to Teachers
+                </button>
+            </div>
+
+            <!-- Form Tabs -->
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden mb-6">
+                <div class="border-b border-gray-200">
+                    <div class="flex overflow-x-auto tab-buttons">
+                        <button onclick="switchTab('personal')"
+                            class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 active whitespace-nowrap"
+                            id="personalTab">
+                            <i class="fas fa-user mr-2"></i>Personal Details
+                        </button>
+                        <button onclick="switchTab('professional')"
+                            class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                            id="professionalTab">
+                            <i class="fas fa-briefcase mr-2"></i>Professional Details
+                        </button>
+                        <button onclick="switchTab('academic')"
+                            class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                            id="academicTab">
+                            <i class="fas fa-graduation-cap mr-2"></i>Academic Details
+                        </button>
+                        <button onclick="switchTab('salary')"
+                            class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                            id="salaryTab">
+                            <i class="fas fa-money-bill-wave mr-2"></i>Salary Details
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Personal Details Tab -->
+                <div id="personalTabContent" class="tab-content active p-4 lg:p-8 form-tab-container">
+                    <form id="addTeacherForm">
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <!-- Left Column - Photo and Basic Info -->
+                            <div class="lg:col-span-1">
+                                <div class="space-y-6">
+                                    <!-- Teacher Photo -->
+                                    <div class="text-center">
+                                        <div class="relative inline-block">
+                                            <div id="teacherPhotoPreview"
+                                                class="h-40 w-40 lg:h-48 lg:w-48 bg-gray-200 rounded-full mx-auto mb-4 flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
+                                                <i
+                                                    class="fas fa-chalkboard-teacher text-4xl lg:text-6xl text-gray-400"></i>
+                                            </div>
+                                            <div class="file-upload">
+                                                <button type="button"
+                                                    class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-all duration-200 text-sm font-medium">
+                                                    <i class="fas fa-camera mr-2"></i>Upload Photo
+                                                </button>
+                                                <input type="file" id="teacherPhoto" accept="image/*"
+                                                    class="file-input">
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-2">Max size: 2MB | Formats: JPG, PNG</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Basic Information -->
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-calendar-alt mr-2"></i>Date of Birth *
+                                            </label>
+                                            <input type="date" name="dob" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-venus-mars mr-2"></i>Gender *
+                                            </label>
+                                            <select name="gender" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Gender</option>
+                                                <option value="Male">Male</option>
+                                                <option value="Female">Female</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-tint mr-2"></i>Blood Group
+                                            </label>
+                                            <select name="bloodGroup"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Blood Group</option>
+                                                <option value="A+">A+</option>
+                                                <option value="A-">A-</option>
+                                                <option value="B+">B+</option>
+                                                <option value="B-">B-</option>
+                                                <option value="O+">O+</option>
+                                                <option value="O-">O-</option>
+                                                <option value="AB+">AB+</option>
+                                                <option value="AB-">AB-</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right Column - Form Fields -->
+                            <div class="lg:col-span-2">
+                                <div class="space-y-6">
+                                    <!-- Teacher Name -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-user mr-2"></i>Full Name *
+                                        </label>
+                                        <input type="text" name="teacherName" required
+                                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Enter teacher's full name">
+                                    </div>
+
+                                    <!-- Address -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-home mr-2"></i>Address *
+                                        </label>
+                                        <textarea name="address" required rows="3"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Complete residential address"></textarea>
+                                    </div>
+
+                                    <!-- Contact Information -->
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-phone mr-2"></i>Contact Number *
+                                            </label>
+                                            <input type="tel" name="contactNumber" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="10-digit mobile number">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-envelope mr-2"></i>Email Address *
+                                            </label>
+                                            <input type="email" name="email" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="teacher@school.com">
+                                        </div>
+                                    </div>
+
+                                    <!-- Emergency Contact -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-phone-square-alt mr-2"></i>Emergency Contact
+                                        </label>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <input type="text" name="emergencyContactName"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="Emergency contact name">
+                                            <input type="tel" name="emergencyContactNumber"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="Emergency contact number">
+                                        </div>
+                                    </div>
+
+                                    <!-- Medical Information -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-heartbeat mr-2"></i>Medical Information
+                                        </label>
+                                        <textarea name="medicalInfo" rows="2"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Any medical conditions, allergies, etc."></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Navigation Buttons -->
+                        <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                            <div></div> <!-- Empty div for spacing -->
+                            <button type="button" onclick="switchTab('professional')"
+                                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 font-medium">
+                                Next: Professional Details <i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Professional Details Tab -->
+                <div id="professionalTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-id-card mr-2"></i>Teacher ID *
+                                </label>
+                                <input type="text" name="teacherId" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                    placeholder="Auto-generated" disabled>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-briefcase mr-2"></i>Employment Type *
+                                </label>
+                                <select name="employmentType" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">Select Type</option>
+                                    <option value="Permanent">Permanent</option>
+                                    <option value="Contract">Contract</option>
+                                    <option value="Part-time">Part-time</option>
+                                    <option value="Visiting">Visiting</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-calendar-day mr-2"></i>Joining Date *
+                                </label>
+                                <input type="date" name="joiningDate" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-building mr-2"></i>Department *
+                                </label>
+                                <select name="department" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">Select Department</option>
+                                    <option value="Science">Science</option>
+                                    <option value="Mathematics">Mathematics</option>
+                                    <option value="English">English</option>
+                                    <option value="Social Studies">Social Studies</option>
+                                    <option value="Languages">Languages</option>
+                                    <option value="Physical Education">Physical Education</option>
+                                    <option value="Arts">Arts</option>
+                                    <option value="Computer Science">Computer Science</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-award mr-2"></i>Designation *
+                                </label>
+                                <select name="designation" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">Select Designation</option>
+                                    <option value="Principal">Principal</option>
+                                    <option value="Vice Principal">Vice Principal</option>
+                                    <option value="Head of Department">Head of Department</option>
+                                    <option value="Senior Teacher">Senior Teacher</option>
+                                    <option value="Teacher">Teacher</option>
+                                    <option value="Assistant Teacher">Assistant Teacher</option>
+                                    <option value="Trainee Teacher">Trainee Teacher</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    <i class="fas fa-chart-line mr-2"></i>Years of Experience *
+                                </label>
+                                <input type="number" name="experience" required min="0" max="50"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                    placeholder="Years of experience">
+                            </div>
+                        </div>
+
+                        <!-- Subjects Taught -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                <i class="fas fa-book mr-2"></i>Subjects Taught *
+                            </label>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Mathematics"
+                                        class="rounded border-gray-300">
+                                    <span>Mathematics</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Physics"
+                                        class="rounded border-gray-300">
+                                    <span>Physics</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Chemistry"
+                                        class="rounded border-gray-300">
+                                    <span>Chemistry</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Biology"
+                                        class="rounded border-gray-300">
+                                    <span>Biology</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="English"
+                                        class="rounded border-gray-300">
+                                    <span>English</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="History"
+                                        class="rounded border-gray-300">
+                                    <span>History</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Geography"
+                                        class="rounded border-gray-300">
+                                    <span>Geography</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" name="subjects[]" value="Computer Science"
+                                        class="rounded border-gray-300">
+                                    <span>Computer Science</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Classes Assigned -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                <i class="fas fa-graduation-cap mr-2"></i>Classes Assigned
+                            </label>
+                            <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="1" class="rounded border-gray-300">
+                                    <span>Class 1</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="2" class="rounded border-gray-300">
+                                    <span>Class 2</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="3" class="rounded border-gray-300">
+                                    <span>Class 3</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="4" class="rounded border-gray-300">
+                                    <span>Class 4</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="5" class="rounded border-gray-300">
+                                    <span>Class 5</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="6" class="rounded border-gray-300">
+                                    <span>Class 6</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="7" class="rounded border-gray-300">
+                                    <span>Class 7</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="8" class="rounded border-gray-300">
+                                    <span>Class 8</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="9" class="rounded border-gray-300">
+                                    <span>Class 9</span>
+                                </label>
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="classes[]" value="10" class="rounded border-gray-300">
+                                    <span>Class 10</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Navigation Buttons -->
+                        <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                            <button type="button" onclick="switchTab('personal')"
+                                class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                <i class="fas fa-arrow-left mr-2"></i>Back to Personal Details
+                            </button>
+                            <button type="button" onclick="switchTab('academic')"
+                                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 font-medium">
+                                Next: Academic Details <i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Academic Details Tab -->
+                <div id="academicTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                    <div class="space-y-6">
+                        <!-- Educational Qualifications -->
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                            <h4 class="text-lg font-semibold text-blue-800 mb-4">
+                                <i class="fas fa-graduation-cap mr-2"></i>Educational Qualifications
+                            </h4>
+
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            Highest Qualification *
+                                        </label>
+                                        <select name="highestQualification" required
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                            <option value="">Select Qualification</option>
+                                            <option value="Ph.D">Ph.D</option>
+                                            <option value="Masters">Masters</option>
+                                            <option value="Bachelors">Bachelors</option>
+                                            <option value="Diploma">Diploma</option>
+                                            <option value="B.Ed">B.Ed</option>
+                                            <option value="M.Ed">M.Ed</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            Specialization
+                                        </label>
+                                        <input type="text" name="specialization"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Subject specialization">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            University/College
+                                        </label>
+                                        <input type="text" name="university"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="University name">
+                                    </div>
+                                </div>
+
+                                <!-- Additional Qualifications -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Additional Qualifications/Certifications
+                                    </label>
+                                    <textarea name="additionalQualifications" rows="3"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="Any additional certifications, workshops attended, etc."></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Professional Development -->
+                        <div class="bg-green-50 border border-green-200 rounded-lg p-6">
+                            <h4 class="text-lg font-semibold text-green-800 mb-4">
+                                <i class="fas fa-chart-line mr-2"></i>Professional Development
+                            </h4>
+
+                            <div class="space-y-4">
+                                <!-- Training Programs -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Training Programs Attended
+                                    </label>
+                                    <textarea name="trainingPrograms" rows="2"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="List of training programs attended"></textarea>
+                                </div>
+
+                                <!-- Skills & Expertise -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Skills & Areas of Expertise
+                                    </label>
+                                    <div class="flex flex-wrap gap-2 mb-2">
+                                        <span class="expertise-tag">Classroom Management</span>
+                                        <span class="expertise-tag">Curriculum Development</span>
+                                        <span class="expertise-tag">Technology Integration</span>
+                                        <span class="expertise-tag">Special Education</span>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <input type="text" id="newSkill" placeholder="Add new skill"
+                                            class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200">
+                                        <button type="button" onclick="addSkill()"
+                                            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                    <div id="skillsList" class="mt-2 space-y-1">
+                                        <!-- Skills will be added here -->
+                                    </div>
+                                </div>
+
+                                <!-- Languages Known -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Languages Known
+                                    </label>
+                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                        <label class="flex items-center space-x-2">
+                                            <input type="checkbox" name="languages[]" value="English"
+                                                class="rounded border-gray-300">
+                                            <span>English</span>
+                                        </label>
+                                        <label class="flex items-center space-x-2">
+                                            <input type="checkbox" name="languages[]" value="Hindi"
+                                                class="rounded border-gray-300">
+                                            <span>Hindi</span>
+                                        </label>
+                                        <label class="flex items-center space-x-2">
+                                            <input type="checkbox" name="languages[]" value="Marathi"
+                                                class="rounded border-gray-300">
+                                            <span>Marathi</span>
+                                        </label>
+                                        <label class="flex items-center space-x-2">
+                                            <input type="checkbox" name="languages[]" value="Sanskrit"
+                                                class="rounded border-gray-300">
+                                            <span>Sanskrit</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Navigation Buttons -->
+                        <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                            <button type="button" onclick="switchTab('professional')"
+                                class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                <i class="fas fa-arrow-left mr-2"></i>Back to Professional Details
+                            </button>
+                            <button type="button" onclick="switchTab('salary')"
+                                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 font-medium">
+                                Next: Salary Details <i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Salary Details Tab -->
+                <div id="salaryTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                    <div class="space-y-6">
+                        <!-- Salary Structure -->
+                        <div class="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg p-6">
+                            <h4 class="text-lg font-semibold text-purple-800 mb-4">
+                                <i class="fas fa-money-check-alt mr-2"></i>Salary Structure Details
+                            </h4>
+
+                            <!-- Salary Components -->
+                            <div class="space-y-4 mb-6">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-money-bill-wave mr-2"></i>Basic Salary *
+                                        </label>
+                                        <input type="number" id="basicSalary" name="basicSalary" required min="0"
+                                            value="30000"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Basic salary amount">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-home mr-2"></i>House Rent Allowance (HRA)
+                                        </label>
+                                        <input type="number" id="hra" name="hra" min="0" value="6000"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="HRA amount">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-utensils mr-2"></i>Dearness Allowance (DA)
+                                        </label>
+                                        <input type="number" id="da" name="da" min="0" value="3000"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="DA amount">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-bus mr-2"></i>Transport Allowance
+                                        </label>
+                                        <input type="number" id="transportAllowance" name="transportAllowance" min="0"
+                                            value="2000"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="Transport allowance">
+                                    </div>
+                                </div>
+
+                                <!-- Additional Allowances -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-plus-circle mr-2"></i>Additional Allowances (if any)
+                                    </label>
+                                    <div
+                                        class="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-2">
+                                        <input type="text" id="additionalAllowanceName" placeholder="Allowance name"
+                                            class="flex-1 w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                        <input type="number" id="additionalAllowanceAmount" placeholder="Amount" min="0"
+                                            class="w-full sm:w-32 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                                        <button type="button" onclick="addAdditionalAllowance()"
+                                            class="w-full sm:w-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
+                                            <i class="fas fa-plus"></i> Add
+                                        </button>
+                                    </div>
+                                    <div id="additionalAllowancesList" class="mt-2 space-y-1">
+                                        <!-- Additional allowances will be added here -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Total Salary Summary -->
+                            <div class="bg-white rounded-lg p-4 border border-gray-200">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="font-semibold text-gray-700">Gross Monthly Salary:</span>
+                                    <span class="text-2xl font-bold text-purple-600" id="totalSalaryDisplay">₹0</span>
+                                </div>
+                                <div class="text-sm text-gray-600" id="salaryBreakdown">
+                                    <!-- Salary breakdown will be shown here -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bank Details -->
+                        <div class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-6">
+                            <h4 class="text-lg font-semibold text-blue-800 mb-4">
+                                <i class="fas fa-university mr-2"></i>Bank Account Details
+                            </h4>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Bank Name *
+                                    </label>
+                                    <input type="text" name="bankName" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="Bank name">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Account Number *
+                                    </label>
+                                    <input type="text" name="accountNumber" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="Account number">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        IFSC Code *
+                                    </label>
+                                    <input type="text" name="ifscCode" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="IFSC code">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Account Holder Name *
+                                    </label>
+                                    <input type="text" name="accountHolderName" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                        placeholder="As per bank records">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tax and Deductions -->
+                        <div class="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-lg p-6">
+                            <h4 class="text-lg font-semibold text-red-800 mb-4">
+                                <i class="fas fa-file-invoice-dollar mr-2"></i>Tax & Deductions
+                            </h4>
+
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            PAN Number
+                                        </label>
+                                        <input type="text" name="panNumber"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="10-character PAN">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            Provident Fund (PF) Number
+                                        </label>
+                                        <input type="text" name="pfNumber"
+                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200"
+                                            placeholder="PF account number">
+                                    </div>
+                                </div>
+
+                                <!-- Deductions -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Monthly Deductions
+                                    </label>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div>
+                                            <label class="block text-sm text-gray-600 mb-1">Provident Fund (PF)</label>
+                                            <input type="number" id="pfDeduction" name="pfDeduction" min="0"
+                                                value="1800"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200"
+                                                oninput="updateNetSalary()">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm text-gray-600 mb-1">Professional Tax</label>
+                                            <input type="number" id="professionalTax" name="professionalTax" min="0"
+                                                value="200"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200"
+                                                oninput="updateNetSalary()">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm text-gray-600 mb-1">Income Tax (TDS)</label>
+                                            <input type="number" id="incomeTax" name="incomeTax" min="0" value="1500"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all duration-200"
+                                                oninput="updateNetSalary()">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Salary Summary -->
+                                <div class="bg-white rounded-lg p-4 border border-gray-200">
+                                    <div class="space-y-2">
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Gross Salary:</span>
+                                            <span class="font-medium" id="grossSalarySummary">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Total Deductions:</span>
+                                            <span class="font-medium text-red-600" id="totalDeductions">₹0</span>
+                                        </div>
+                                        <div class="pt-2 border-t border-gray-200">
+                                            <div class="flex justify-between font-bold text-lg">
+                                                <span>Net Salary (Take Home):</span>
+                                                <span class="text-green-600" id="netSalary">₹0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="flex flex-col lg:flex-row justify-between mt-8 pt-6 border-t border-gray-200">
+                            <button type="button" onclick="switchTab('academic')"
+                                class="mb-4 lg:mb-0 px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                <i class="fas fa-arrow-left mr-2"></i>Back to Academic Details
+                            </button>
+
+                            <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                                <button type="button" onclick="resetForm()"
+                                    class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                    <i class="fas fa-redo mr-2"></i>Reset Form
+                                </button>
+
+                                <button type="submit"
+                                    class="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 font-medium shadow-lg hover:shadow-xl">
+                                    <i class="fas fa-check-circle mr-2"></i>Register Teacher
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- View Teacher Modal -->
+    <div id="viewModalOverlay" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl modal-content w-full max-w-6xl">
+            <!-- Modal content will be loaded dynamically -->
+        </div>
+    </div>
+
+    <!-- Edit Teacher Modal -->
+    <div id="editModalOverlay" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl modal-content w-full max-w-6xl">
+            <!-- Modal content will be loaded dynamically -->
+        </div>
+    </div>
+
+    <script>
+        // Enhanced School Management System - Teacher Module
+        const SCHOOL_DATA_KEY = 'school_portal_data';
+        const USER_SESSION_KEY = 'school_portal_session';
+        const ITEMS_PER_PAGE = 10;
+
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', function () {
+            loadInitialData();
+            setupEventListeners();
+            checkSession();
+            updateSalaryCalculations();
+
+            // Check URL parameters to show appropriate section
+            const urlParams = new URLSearchParams(window.location.search);
+            const action = urlParams.get('action');
+
+            if (action === 'add') {
+                showAddTeacherSection();
+            } else {
+                showAllTeachersSection();
+            }
+        });
+
+        // Application State
+        let appState = {
+            teachers: [],
+            students: [],
+            parents: [],
+            departments: ['Science', 'Mathematics', 'English', 'Social Studies', 'Languages', 'Physical Education', 'Arts', 'Computer Science'],
+            designations: ['Principal', 'Vice Principal', 'Head of Department', 'Senior Teacher', 'Teacher', 'Assistant Teacher', 'Trainee Teacher'],
+            employmentTypes: ['Permanent', 'Contract', 'Part-time', 'Visiting'],
+            currentPage: 1,
+            filteredTeachers: [],
+            additionalAllowances: [],
+            additionalSkills: [],
+            teacherIdCounter: 1001
+        };
+
+        // Toast Notification System
+        class Toast {
+            static show(message, type = 'success', duration = 3000) {
+                const toast = document.createElement('div');
+                const bgColor = {
+                    success: 'bg-green-500',
+                    error: 'bg-red-500',
+                    warning: 'bg-yellow-500',
+                    info: 'bg-blue-500'
+                }[type];
+
+                const icon = {
+                    success: 'fa-check-circle',
+                    error: 'fa-exclamation-circle',
+                    warning: 'fa-exclamation-triangle',
+                    info: 'fa-info-circle'
+                }[type];
+
+                toast.className = `toast ${bgColor} text-white flex items-center space-x-3`;
+                toast.innerHTML = `
+                    <i class="fas ${icon} text-xl"></i>
+                    <span>${message}</span>
+                `;
+
+                document.getElementById('toastContainer').appendChild(toast);
+
+                setTimeout(() => toast.classList.add('show'), 10);
+
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, duration);
+            }
+        }
+
+        // Session Management
+        function checkSession() {
+            const session = localStorage.getItem(USER_SESSION_KEY);
+            if (!session) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const { username, expires } = JSON.parse(session);
+            if (new Date(expires) < new Date()) {
+                localStorage.removeItem(USER_SESSION_KEY);
+                window.location.href = 'login.html';
+            } else {
+                document.getElementById('adminName').textContent = username;
+            }
+        }
+
+        function handleLogout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.removeItem(USER_SESSION_KEY);
+                window.location.href = 'login.html';
+            }
+        }
+
+        // Data Management
+        function loadInitialData() {
+            const savedData = localStorage.getItem(SCHOOL_DATA_KEY);
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                appState = { ...appState, ...data };
+                if (!appState.teachers) appState.teachers = [];
+            } else {
+                // Load sample data
+                appState.teachers = generateSampleTeachers();
+                saveData();
+            }
+            updateTeacherIdCounter();
+        }
+
+        function saveData() {
+            // Get existing data
+            const savedData = localStorage.getItem(SCHOOL_DATA_KEY);
+            let allData = savedData ? JSON.parse(savedData) : {};
+
+            // Update with teacher data
+            allData.teachers = appState.teachers;
+            allData.teacherIdCounter = appState.teacherIdCounter;
+
+            // Save back
+            localStorage.setItem(SCHOOL_DATA_KEY, JSON.stringify(allData));
+        }
+
+        function updateTeacherIdCounter() {
+            if (appState.teachers.length > 0) {
+                const maxId = Math.max(...appState.teachers.map(t => parseInt(t.teacherId.replace('TCH', '')) || 0));
+                appState.teacherIdCounter = maxId + 1;
+            }
+        }
+
+        // Generate sample teachers
+        function generateSampleTeachers() {
+            return [
+                {
+                    id: 1,
+                    teacherId: 'TCH1001',
+                    name: 'Dr. Rajesh Sharma',
+                    dob: '1975-08-15',
+                    gender: 'Male',
+                    bloodGroup: 'A+',
+                    address: '123 Teacher Colony, Pune - 411001',
+                    photo: null,
+                    contactNumber: '9876543210',
+                    email: 'rajesh.sharma@school.com',
+                    emergencyContactName: 'Mrs. Sharma',
+                    emergencyContactNumber: '9876543211',
+                    medicalInfo: 'No known allergies',
+                    employmentType: 'Permanent',
+                    joiningDate: '2010-06-01',
+                    department: 'Science',
+                    designation: 'Head of Department',
+                    experience: 15,
+                    subjects: ['Physics', 'Chemistry'],
+                    classes: ['9', '10'],
+                    highestQualification: 'Ph.D',
+                    specialization: 'Physics',
+                    university: 'University of Pune',
+                    additionalQualifications: 'Certified STEM Educator, Google Certified Teacher',
+                    trainingPrograms: 'National Science Teaching Workshop 2022, ICT Integration in Education',
+                    skills: ['Classroom Management', 'Curriculum Development', 'Research Methodology'],
+                    languages: ['English', 'Hindi', 'Marathi'],
+                    salary: {
+                        basic: 50000,
+                        hra: 10000,
+                        da: 5000,
+                        transport: 3000,
+                        additional: 2000,
+                        gross: 70000,
+                        pf: 3000,
+                        professionalTax: 200,
+                        incomeTax: 3000,
+                        deductions: 6200,
+                        net: 63800
+                    },
+                    bankDetails: {
+                        bankName: 'State Bank of India',
+                        accountNumber: '123456789012',
+                        ifscCode: 'SBIN0001234',
+                        accountHolderName: 'Dr. Rajesh Sharma',
+                        panNumber: 'ABCDE1234F',
+                        pfNumber: 'PF/12345/2010'
+                    },
+                    status: 'Active',
+                    rating: 4.8,
+                    createdAt: '2010-06-01T10:30:00Z'
+                },
+                {
+                    id: 2,
+                    teacherId: 'TCH1002',
+                    name: 'Ms. Priya Patel',
+                    dob: '1985-03-22',
+                    gender: 'Female',
+                    bloodGroup: 'B+',
+                    address: '456 Education Nagar, Pune - 411002',
+                    photo: null,
+                    contactNumber: '9876543212',
+                    email: 'priya.patel@school.com',
+                    emergencyContactName: 'Mr. Patel',
+                    emergencyContactNumber: '9876543213',
+                    medicalInfo: 'Asthma (controlled)',
+                    employmentType: 'Permanent',
+                    joiningDate: '2015-07-15',
+                    department: 'Mathematics',
+                    designation: 'Senior Teacher',
+                    experience: 10,
+                    subjects: ['Mathematics'],
+                    classes: ['6', '7', '8'],
+                    highestQualification: 'Masters',
+                    specialization: 'Mathematics',
+                    university: 'University of Mumbai',
+                    additionalQualifications: 'Certified Math Olympiad Trainer',
+                    trainingPrograms: 'Innovative Math Teaching Methods 2021',
+                    skills: ['Problem Solving', 'Educational Technology', 'Student Assessment'],
+                    languages: ['English', 'Hindi', 'Gujarati'],
+                    salary: {
+                        basic: 40000,
+                        hra: 8000,
+                        da: 4000,
+                        transport: 2000,
+                        additional: 1000,
+                        gross: 55000,
+                        pf: 2400,
+                        professionalTax: 200,
+                        incomeTax: 2000,
+                        deductions: 4600,
+                        net: 50400
+                    },
+                    bankDetails: {
+                        bankName: 'HDFC Bank',
+                        accountNumber: '987654321098',
+                        ifscCode: 'HDFC0009876',
+                        accountHolderName: 'Ms. Priya Patel',
+                        panNumber: 'XYZAB5678G',
+                        pfNumber: 'PF/23456/2015'
+                    },
+                    status: 'Active',
+                    rating: 4.6,
+                    createdAt: '2015-07-15T14:20:00Z'
+                }
+            ];
+        }
+
+        // Setup Event Listeners
+        function setupEventListeners() {
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+
+            // Salary calculation inputs
+            const salaryInputs = ['basicSalary', 'hra', 'da', 'transportAllowance', 'pfDeduction', 'professionalTax', 'incomeTax'];
+            salaryInputs.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', updateSalaryCalculations);
+                }
+            });
+
+            // Form submission
+            const form = document.getElementById('addTeacherForm');
+            if (form) {
+                form.addEventListener('submit', handleAddTeacher);
+            }
+
+            // Teacher search and filters
+            const searchInput = document.getElementById('searchTeacher');
+            if (searchInput) {
+                searchInput.addEventListener('input', filterTeachers);
+            }
+
+            const filters = ['filterDepartment', 'filterEmploymentType', 'filterTeacherStatus'];
+            filters.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('change', filterTeachers);
+                }
+            });
+        }
+
+        // Show/Hide Sections
+        function showAllTeachersSection() {
+            document.getElementById('allTeachersSection').classList.remove('hidden');
+            document.getElementById('addTeacherSection').classList.add('hidden');
+            appState.currentPage = 1;
+            renderTeachersTable();
+            updateTeacherStats();
+        }
+
+        function showAddTeacherSection() {
+            document.getElementById('allTeachersSection').classList.add('hidden');
+            document.getElementById('addTeacherSection').classList.remove('hidden');
+            resetForm();
+            switchTab('personal');
+
+            // Auto-generate teacher ID
+            const teacherIdField = document.querySelector('input[name="teacherId"]');
+            if (teacherIdField) {
+                teacherIdField.value = `TCH${appState.teacherIdCounter}`;
+            }
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            // Hide all tab contents
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabContents.forEach(content => content.classList.remove('active'));
+
+            // Remove active class from all tab buttons
+            const tabButtons = document.querySelectorAll('.tab-button');
+            tabButtons.forEach(button => button.classList.remove('active'));
+
+            // Show selected tab content
+            const targetContent = document.getElementById(tabName + 'TabContent');
+            if (targetContent) {
+                targetContent.classList.add('active');
+            }
+
+            // Activate selected tab button
+            const targetButton = document.getElementById(tabName + 'Tab');
+            if (targetButton) {
+                targetButton.classList.add('active');
+            }
+
+            // Update salary calculations when switching to salary tab
+            if (tabName === 'salary') {
+                updateSalaryCalculations();
+            }
+        }
+
+        // Salary Calculations
+        function updateSalaryCalculations() {
+            const basic = parseFloat(document.getElementById('basicSalary')?.value || 0);
+            const hra = parseFloat(document.getElementById('hra')?.value || 0);
+            const da = parseFloat(document.getElementById('da')?.value || 0);
+            const transport = parseFloat(document.getElementById('transportAllowance')?.value || 0);
+
+            // Calculate additional allowances
+            let additional = 0;
+            const additionalList = document.getElementById('additionalAllowancesList');
+            if (additionalList) {
+                const additionalItems = additionalList.querySelectorAll('.additional-allowance-item');
+                additionalItems.forEach(item => {
+                    const amount = parseFloat(item.dataset.amount) || 0;
+                    additional += amount;
+                });
+            }
+
+            const gross = basic + hra + da + transport + additional;
+
+            // Calculate deductions
+            const pf = parseFloat(document.getElementById('pfDeduction')?.value || 0);
+            const professionalTax = parseFloat(document.getElementById('professionalTax')?.value || 0);
+            const incomeTax = parseFloat(document.getElementById('incomeTax')?.value || 0);
+            const deductions = pf + professionalTax + incomeTax;
+            const net = gross - deductions;
+
+            // Update display
+            const totalSalaryDisplay = document.getElementById('totalSalaryDisplay');
+            if (totalSalaryDisplay) totalSalaryDisplay.textContent = `₹${gross.toLocaleString()}`;
+
+            // Update salary breakdown
+            const breakdown = document.getElementById('salaryBreakdown');
+            if (breakdown) {
+                breakdown.innerHTML = `
+                    <div class="flex justify-between text-sm"><span>Basic:</span><span>₹${basic.toLocaleString()}</span></div>
+                    <div class="flex justify-between text-sm"><span>HRA:</span><span>₹${hra.toLocaleString()}</span></div>
+                    <div class="flex justify-between text-sm"><span>DA:</span><span>₹${da.toLocaleString()}</span></div>
+                    <div class="flex justify-between text-sm"><span>Transport:</span><span>₹${transport.toLocaleString()}</span></div>
+                    ${additional > 0 ? `<div class="flex justify-between text-sm"><span>Additional:</span><span>₹${additional.toLocaleString()}</span></div>` : ''}
+                `;
+            }
+
+            updateNetSalary();
+        }
+
+        function updateNetSalary() {
+            const gross = parseFloat(document.getElementById('totalSalaryDisplay')?.textContent.replace(/[^0-9.-]+/g, '') || 0);
+            const pf = parseFloat(document.getElementById('pfDeduction')?.value || 0);
+            const professionalTax = parseFloat(document.getElementById('professionalTax')?.value || 0);
+            const incomeTax = parseFloat(document.getElementById('incomeTax')?.value || 0);
+
+            const deductions = pf + professionalTax + incomeTax;
+            const net = gross - deductions;
+
+            // Update summary
+            const grossSalarySummary = document.getElementById('grossSalarySummary');
+            if (grossSalarySummary) grossSalarySummary.textContent = `₹${gross.toLocaleString()}`;
+
+            const totalDeductions = document.getElementById('totalDeductions');
+            if (totalDeductions) totalDeductions.textContent = `₹${deductions.toLocaleString()}`;
+
+            const netSalary = document.getElementById('netSalary');
+            if (netSalary) netSalary.textContent = `₹${net.toLocaleString()}`;
+        }
+
+        function addAdditionalAllowance() {
+            const nameInput = document.getElementById('additionalAllowanceName');
+            const amountInput = document.getElementById('additionalAllowanceAmount');
+
+            const name = nameInput.value.trim();
+            const amount = parseFloat(amountInput.value) || 0;
+
+            if (!name || amount <= 0) {
+                Toast.show('Please enter valid allowance name and amount', 'warning');
+                return;
+            }
+
+            const list = document.getElementById('additionalAllowancesList');
+            const item = document.createElement('div');
+            item.className = 'additional-allowance-item flex items-center justify-between bg-gray-50 p-2 rounded-lg';
+            item.dataset.amount = amount;
+            item.innerHTML = `
+                <span class="text-sm">${name}</span>
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm font-medium">₹${amount.toLocaleString()}</span>
+                    <button onclick="removeAdditionalAllowance(this)" class="text-red-600 hover:text-red-800">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+
+            list.appendChild(item);
+
+            // Clear inputs
+            nameInput.value = '';
+            amountInput.value = '';
+
+            updateSalaryCalculations();
+        }
+
+        function removeAdditionalAllowance(button) {
+            button.closest('.additional-allowance-item').remove();
+            updateSalaryCalculations();
+        }
+
+        function addSkill() {
+            const skillInput = document.getElementById('newSkill');
+            const skill = skillInput.value.trim();
+
+            if (!skill) {
+                Toast.show('Please enter a skill', 'warning');
+                return;
+            }
+
+            const list = document.getElementById('skillsList');
+            const item = document.createElement('div');
+            item.className = 'skill-item flex items-center justify-between bg-gray-50 p-2 rounded-lg';
+            item.innerHTML = `
+                <span class="text-sm">${skill}</span>
+                <button onclick="removeSkill(this)" class="text-red-600 hover:text-red-800">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+
+            list.appendChild(item);
+
+            // Clear input
+            skillInput.value = '';
+        }
+
+        function removeSkill(button) {
+            button.closest('.skill-item').remove();
+        }
+
+        // Teacher Management
+        function renderTeachersTable() {
+            const tbody = document.getElementById('teacherTableBody');
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+
+            const filtered = getFilteredTeachers();
+            const startIndex = (appState.currentPage - 1) * ITEMS_PER_PAGE;
+            const endIndex = startIndex + ITEMS_PER_PAGE;
+            const pageTeachers = filtered.slice(startIndex, endIndex);
+
+            if (pageTeachers.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="6" class="px-6 py-12 text-center">
+                        <i class="fas fa-chalkboard-teacher text-4xl text-gray-300 mb-3"></i>
+                        <p class="text-lg text-gray-600">No teachers found</p>
+                        <p class="text-sm text-gray-500 mt-2">Try adjusting your search criteria</p>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            } else {
+                pageTeachers.forEach(teacher => {
+                    const statusBadge = getStatusBadge(teacher.status);
+
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50 transition-colors duration-150';
+                    row.innerHTML = `
+                        <td class="px-4 lg:px-6 py-4">
+                            <input type="checkbox" class="teacher-checkbox rounded border-gray-300" data-id="${teacher.id}">
+                        </td>
+                        <td class="px-4 lg:px-6 py-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="h-10 w-10 bg-purple-100 rounded-full flex items-center justify-center">
+                                    ${teacher.photo ?
+                            `<img src="${teacher.photo}" class="h-full w-full rounded-full object-cover" alt="${teacher.name}">` :
+                            `<i class="fas fa-chalkboard-teacher text-purple-600"></i>`
+                        }
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-900">${teacher.name}</div>
+                                    <div class="text-sm text-gray-500">${teacher.teacherId} • ${teacher.designation}</div>
+                                    <div class="text-xs text-gray-400">${teacher.experience} years experience</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 lg:px-6 py-4">
+                            <div class="font-medium text-gray-900">${teacher.department}</div>
+                            <div class="text-sm text-gray-600 mt-1">
+                                ${Array.isArray(teacher.subjects) ? teacher.subjects.slice(0, 2).join(', ') : ''}
+                                ${teacher.subjects && teacher.subjects.length > 2 ? '...' : ''}
+                            </div>
+                        </td>
+                        <td class="px-4 lg:px-6 py-4">
+                            <div class="text-sm text-gray-900">${teacher.contactNumber}</div>
+                            <div class="text-sm text-gray-500">${teacher.email}</div>
+                        </td>
+                        <td class="px-4 lg:px-6 py-4">
+                            ${statusBadge}
+                            <div class="text-xs text-gray-500 mt-1">
+                                Rating: ${teacher.rating}/5.0
+                            </div>
+                        </td>
+                        <td class="px-4 lg:px-6 py-4">
+                            <div class="flex items-center space-x-2">
+                                <button onclick="viewTeacher(${teacher.id})" class="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors duration-200" title="View">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button onclick="editTeacher(${teacher.id})" class="p-2 text-green-600 hover:text-green-800 hover:bg-green-50 rounded-lg transition-colors duration-200" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="deleteTeacher(${teacher.id})" class="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors duration-200" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <button onclick="manageSalary(${teacher.id})" class="p-2 text-purple-600 hover:text-purple-800 hover:bg-purple-50 rounded-lg transition-colors duration-200" title="Manage Salary">
+                                    <i class="fas fa-money-bill-wave"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            updatePagination(filtered.length);
+        }
+
+        function getStatusBadge(status) {
+            const badges = {
+                'Active': 'bg-green-100 text-green-800',
+                'On Leave': 'bg-yellow-100 text-yellow-800',
+                'Retired': 'bg-gray-100 text-gray-800',
+                'Resigned': 'bg-red-100 text-red-800'
+            };
+
+            const badgeClass = badges[status] || 'bg-gray-100 text-gray-800';
+            return `<span class="status-badge ${badgeClass}">${status}</span>`;
+        }
+
+        function getFilteredTeachers() {
+            const searchTerm = document.getElementById('searchTeacher')?.value.toLowerCase() || '';
+            const filterDepartment = document.getElementById('filterDepartment')?.value || '';
+            const filterEmploymentType = document.getElementById('filterEmploymentType')?.value || '';
+            const filterTeacherStatus = document.getElementById('filterTeacherStatus')?.value || '';
+
+            return appState.teachers.filter(teacher => {
+                // Search filter
+                const matchesSearch = !searchTerm ||
+                    teacher.name.toLowerCase().includes(searchTerm) ||
+                    teacher.teacherId.toLowerCase().includes(searchTerm) ||
+                    (Array.isArray(teacher.subjects) && teacher.subjects.some(subject =>
+                        subject.toLowerCase().includes(searchTerm)
+                    ));
+
+                // Department filter
+                const matchesDepartment = !filterDepartment || teacher.department === filterDepartment;
+
+                // Employment type filter
+                const matchesEmploymentType = !filterEmploymentType || teacher.employmentType === filterEmploymentType;
+
+                // Teacher status filter
+                const matchesTeacherStatus = !filterTeacherStatus || teacher.status === filterTeacherStatus;
+
+                return matchesSearch && matchesDepartment && matchesEmploymentType && matchesTeacherStatus;
+            });
+        }
+
+        function filterTeachers() {
+            appState.currentPage = 1;
+            const filtered = getFilteredTeachers();
+            appState.filteredTeachers = filtered;
+            renderTeachersTable();
+            updateTeacherStats();
+        }
+
+        function updateTeacherStats() {
+            const filtered = getFilteredTeachers();
+
+            const totalCount = document.getElementById('totalTeachersCount');
+            if (totalCount) totalCount.textContent = filtered.length;
+
+            const activeTeachers = filtered.filter(t => t.status === 'Active').length;
+            const activeCount = document.getElementById('activeTeachersCount');
+            if (activeCount) activeCount.textContent = activeTeachers;
+
+            // Calculate average experience
+            const totalExperience = filtered.reduce((sum, teacher) => sum + (teacher.experience || 0), 0);
+            const avgExperience = filtered.length > 0 ? (totalExperience / filtered.length).toFixed(1) : 0;
+            const avgExpElement = document.getElementById('avgExperience');
+            if (avgExpElement) avgExpElement.textContent = `${avgExperience} yrs`;
+
+            // Calculate average rating
+            const totalRating = filtered.reduce((sum, teacher) => sum + (teacher.rating || 0), 0);
+            const avgRating = filtered.length > 0 ? (totalRating / filtered.length).toFixed(1) : 0;
+            const avgRatingElement = document.getElementById('avgRating');
+            if (avgRatingElement) avgRatingElement.textContent = avgRating;
+        }
+
+        function updatePagination(totalItems) {
+            const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+            const startItem = totalItems > 0 ? (appState.currentPage - 1) * ITEMS_PER_PAGE + 1 : 0;
+            const endItem = Math.min(appState.currentPage * ITEMS_PER_PAGE, totalItems);
+
+            const startCount = document.getElementById('startCount');
+            if (startCount) startCount.textContent = startItem;
+
+            const endCount = document.getElementById('endCount');
+            if (endCount) endCount.textContent = endItem;
+
+            const totalCount = document.getElementById('totalCount');
+            if (totalCount) totalCount.textContent = totalItems;
+
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+
+            if (prevBtn) prevBtn.disabled = appState.currentPage === 1;
+            if (nextBtn) nextBtn.disabled = appState.currentPage === totalPages;
+
+            // Update page numbers
+            const pageNumbers = document.getElementById('pageNumbers');
+            if (pageNumbers) {
+                pageNumbers.innerHTML = '';
+
+                for (let i = 1; i <= totalPages; i++) {
+                    const button = document.createElement('button');
+                    button.className = `px-3 py-1 border rounded-lg transition-all duration-200 ${i === appState.currentPage ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 hover:bg-gray-100'}`;
+                    button.textContent = i;
+                    button.onclick = () => goToPage(i);
+                    pageNumbers.appendChild(button);
+                }
+            }
+        }
+
+        function goToPage(page) {
+            appState.currentPage = page;
+            renderTeachersTable();
+        }
+
+        function previousPage() {
+            if (appState.currentPage > 1) {
+                appState.currentPage--;
+                renderTeachersTable();
+            }
+        }
+
+        function nextPage() {
+            const totalPages = Math.ceil(getFilteredTeachers().length / ITEMS_PER_PAGE);
+            if (appState.currentPage < totalPages) {
+                appState.currentPage++;
+                renderTeachersTable();
+            }
+        }
+
+        // Teacher CRUD Operations
+        function viewTeacher(id) {
+            const teacher = appState.teachers.find(t => t.id === id);
+            if (!teacher) return;
+
+            const modal = document.getElementById('viewModalOverlay');
+            modal.classList.add('show');
+
+            modal.querySelector('.modal-content').innerHTML = `
+                <div class="p-6 lg:p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl lg:text-2xl font-bold text-gray-800">Teacher Details - ${teacher.name}</h3>
+                        <button onclick="closeModal('viewModalOverlay')" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times text-2xl"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <!-- Teacher Profile -->
+                        <div class="lg:col-span-1">
+                            <div class="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-6 text-center">
+                                <div class="h-32 w-32 bg-white rounded-full mx-auto mb-4 flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
+                                    ${teacher.photo ?
+                    `<img src="${teacher.photo}" class="h-full w-full object-cover" alt="${teacher.name}">` :
+                    `<i class="fas fa-chalkboard-teacher text-6xl text-purple-600"></i>`
+                }
+                                </div>
+                                <h4 class="text-xl font-bold text-gray-800">${teacher.name}</h4>
+                                <p class="text-gray-600">${teacher.teacherId}</p>
+                                <div class="mt-4 space-y-2">
+                                    <div class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
+                                        <i class="fas fa-briefcase mr-1"></i>
+                                        ${teacher.designation}
+                                    </div>
+                                    <div class="text-sm text-gray-500">${teacher.department} Department</div>
+                                </div>
+                                
+                                <!-- Rating -->
+                                <div class="mt-4 flex items-center justify-center">
+                                    ${generateStarRating(teacher.rating)}
+                                    <span class="ml-2 text-sm font-medium">${teacher.rating}/5.0</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Salary Summary -->
+                            <div class="mt-6 bg-white rounded-xl border border-gray-200 p-4">
+                                <h5 class="font-semibold text-gray-700 mb-3">Salary Summary</h5>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Gross Salary:</span>
+                                        <span class="font-medium">₹${teacher.salary.gross.toLocaleString()}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Deductions:</span>
+                                        <span class="font-medium text-red-600">₹${teacher.salary.deductions.toLocaleString()}</span>
+                                    </div>
+                                    <div class="pt-2 border-t">
+                                        <div class="flex justify-between font-bold">
+                                            <span>Net Salary:</span>
+                                            <span class="text-green-600">₹${teacher.salary.net.toLocaleString()}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-4">
+                                    <button onclick="manageSalary(${teacher.id})" class="w-full px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 font-medium">
+                                        <i class="fas fa-money-bill-wave mr-2"></i>Manage Salary
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Teacher Information -->
+                        <div class="lg:col-span-2">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Personal Details -->
+                                <div class="bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Personal Details</h5>
+                                    <div class="space-y-2 text-sm">
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Date of Birth:</span>
+                                            <span>${formatDate(teacher.dob)} (${calculateAge(teacher.dob)} years)</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Gender:</span>
+                                            <span>${teacher.gender}</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Blood Group:</span>
+                                            <span>${teacher.bloodGroup || 'N/A'}</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Contact:</span>
+                                            <span>${teacher.contactNumber}</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Email:</span>
+                                            <span>${teacher.email}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Professional Details -->
+                                <div class="bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Professional Details</h5>
+                                    <div class="space-y-2 text-sm">
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Joining Date:</span>
+                                            <span>${formatDate(teacher.joiningDate)}</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Experience:</span>
+                                            <span>${teacher.experience} years</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Employment Type:</span>
+                                            <span>${teacher.employmentType}</span>
+                                        </div>
+                                        <div class="flex">
+                                            <span class="w-32 text-gray-600">Status:</span>
+                                            <span>${teacher.status}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Academic Details -->
+                                <div class="md:col-span-2 bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Academic & Subjects</h5>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div class="space-y-2 text-sm">
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Qualification:</span>
+                                                <span>${teacher.highestQualification || 'N/A'}</span>
+                                            </div>
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Specialization:</span>
+                                                <span>${teacher.specialization || 'N/A'}</span>
+                                            </div>
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">University:</span>
+                                                <span>${teacher.university || 'N/A'}</span>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-2 text-sm">
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Subjects:</span>
+                                                <span>${Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : teacher.subjects || 'N/A'}</span>
+                                            </div>
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Classes:</span>
+                                                <span>${Array.isArray(teacher.classes) ? teacher.classes.map(c => `Class ${c}`).join(', ') : teacher.classes || 'N/A'}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Skills & Languages -->
+                                <div class="md:col-span-2 bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Skills & Languages</h5>
+                                    <div class="flex flex-wrap gap-2 mb-3">
+                                        ${Array.isArray(teacher.skills) ? teacher.skills.map(skill =>
+                    `<span class="expertise-tag">${skill}</span>`
+                ).join('') : ''}
+                                    </div>
+                                    <div class="text-sm">
+                                        <span class="text-gray-600">Languages: </span>
+                                        <span>${Array.isArray(teacher.languages) ? teacher.languages.join(', ') : teacher.languages || 'N/A'}</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- Bank Details -->
+                                <div class="md:col-span-2 bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Bank Details</h5>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                        <div class="space-y-1">
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Bank:</span>
+                                                <span>${teacher.bankDetails.bankName}</span>
+                                            </div>
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">Account No:</span>
+                                                <span>${teacher.bankDetails.accountNumber}</span>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">IFSC Code:</span>
+                                                <span>${teacher.bankDetails.ifscCode}</span>
+                                            </div>
+                                            <div class="flex">
+                                                <span class="w-32 text-gray-600">PAN:</span>
+                                                <span>${teacher.bankDetails.panNumber || 'N/A'}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Address -->
+                                <div class="md:col-span-2 bg-white rounded-xl border border-gray-200 p-4">
+                                    <h5 class="font-semibold text-gray-700 mb-3">Address</h5>
+                                    <p class="text-sm">${teacher.address}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col lg:flex-row justify-end space-y-4 lg:space-y-0 lg:space-x-4 mt-8 pt-6 border-t border-gray-200">
+                        <button onclick="editTeacher(${teacher.id})" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 font-medium">
+                            <i class="fas fa-edit mr-2"></i>Edit Teacher
+                        </button>
+                        <button onclick="printTeacherDetails(${teacher.id})" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                            <i class="fas fa-print mr-2"></i>Print Details
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateStarRating(rating) {
+            let stars = '';
+            const fullStars = Math.floor(rating);
+            const hasHalfStar = rating % 1 >= 0.5;
+
+            for (let i = 0; i < fullStars; i++) {
+                stars += '<i class="fas fa-star text-yellow-400"></i>';
+            }
+
+            if (hasHalfStar) {
+                stars += '<i class="fas fa-star-half-alt text-yellow-400"></i>';
+            }
+
+            const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+            for (let i = 0; i < emptyStars; i++) {
+                stars += '<i class="far fa-star text-yellow-400"></i>';
+            }
+
+            return stars;
+        }
+
+        function editTeacher(id) {
+            const teacher = appState.teachers.find(t => t.id === id);
+            if (!teacher) return;
+
+            const modal = document.getElementById('editModalOverlay');
+            modal.classList.add('show');
+
+            modal.querySelector('.modal-content').innerHTML = `
+                <div class="p-6 lg:p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl lg:text-2xl font-bold text-gray-800">Edit Teacher - ${teacher.name}</h3>
+                        <button onclick="closeModal('editModalOverlay')" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times text-2xl"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Edit form will be loaded here -->
+                    <div class="text-center py-12">
+                        <i class="fas fa-user-edit text-4xl text-purple-600 mb-4"></i>
+                        <p class="text-lg text-gray-600">Edit functionality will be implemented here</p>
+                        <p class="text-sm text-gray-500 mt-2">This modal will contain a full edit form similar to the add teacher form</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function deleteTeacher(id) {
+            if (confirm('Are you sure you want to delete this teacher? This action cannot be undone.')) {
+                const teacher = appState.teachers.find(t => t.id === id);
+                if (teacher) {
+                    appState.teachers = appState.teachers.filter(t => t.id !== id);
+                    saveData();
+                    renderTeachersTable();
+                    updateTeacherStats();
+                    Toast.show(`Teacher ${teacher.name} deleted successfully`, 'success');
+                }
+            }
+        }
+
+        function manageSalary(id) {
+            const teacher = appState.teachers.find(t => t.id === id);
+            if (!teacher) return;
+
+            Toast.show(`Salary management for ${teacher.name} will be implemented here`, 'info');
+        }
+
+        // Add Teacher Handler
+        function handleAddTeacher(e) {
+            e.preventDefault();
+
+            // Calculate salary
+            const basic = parseFloat(document.getElementById('basicSalary').value || 0);
+            const hra = parseFloat(document.getElementById('hra').value || 0);
+            const da = parseFloat(document.getElementById('da').value || 0);
+            const transport = parseFloat(document.getElementById('transportAllowance').value || 0);
+
+            // Calculate additional allowances
+            let additional = 0;
+            const additionalList = document.getElementById('additionalAllowancesList');
+            if (additionalList) {
+                const additionalItems = additionalList.querySelectorAll('.additional-allowance-item');
+                additionalItems.forEach(item => {
+                    additional += parseFloat(item.dataset.amount) || 0;
+                });
+            }
+
+            const gross = basic + hra + da + transport + additional;
+
+            // Calculate deductions
+            const pf = parseFloat(document.getElementById('pfDeduction').value || 0);
+            const professionalTax = parseFloat(document.getElementById('professionalTax').value || 0);
+            const incomeTax = parseFloat(document.getElementById('incomeTax').value || 0);
+            const deductions = pf + professionalTax + incomeTax;
+            const net = gross - deductions;
+
+            // Collect skills
+            const skillsList = document.getElementById('skillsList');
+            const skills = [];
+            if (skillsList) {
+                const skillItems = skillsList.querySelectorAll('.skill-item');
+                skillItems.forEach(item => {
+                    skills.push(item.querySelector('span').textContent);
+                });
+            }
+
+            // Create teacher object
+            const newTeacher = {
+                id: Date.now(),
+                teacherId: `TCH${appState.teacherIdCounter++}`,
+                name: e.target.teacherName?.value,
+                dob: e.target.dob?.value,
+                gender: e.target.gender?.value,
+                bloodGroup: e.target.bloodGroup?.value || '',
+                address: e.target.address?.value,
+                photo: null, // Handle photo upload separately
+                contactNumber: e.target.contactNumber?.value,
+                email: e.target.email?.value,
+                emergencyContactName: e.target.emergencyContactName?.value || '',
+                emergencyContactNumber: e.target.emergencyContactNumber?.value || '',
+                medicalInfo: e.target.medicalInfo?.value || '',
+                employmentType: e.target.employmentType?.value,
+                joiningDate: e.target.joiningDate?.value,
+                department: e.target.department?.value,
+                designation: e.target.designation?.value,
+                experience: parseFloat(e.target.experience?.value) || 0,
+                subjects: Array.from(e.target.querySelectorAll('input[name="subjects[]"]:checked')).map(cb => cb.value),
+                classes: Array.from(e.target.querySelectorAll('input[name="classes[]"]:checked')).map(cb => cb.value),
+                highestQualification: e.target.highestQualification?.value || '',
+                specialization: e.target.specialization?.value || '',
+                university: e.target.university?.value || '',
+                additionalQualifications: e.target.additionalQualifications?.value || '',
+                trainingPrograms: e.target.trainingPrograms?.value || '',
+                skills: skills,
+                languages: Array.from(e.target.querySelectorAll('input[name="languages[]"]:checked')).map(cb => cb.value),
+                salary: {
+                    basic: basic,
+                    hra: hra,
+                    da: da,
+                    transport: transport,
+                    additional: additional,
+                    gross: gross,
+                    pf: pf,
+                    professionalTax: professionalTax,
+                    incomeTax: incomeTax,
+                    deductions: deductions,
+                    net: net
+                },
+                bankDetails: {
+                    bankName: e.target.bankName?.value,
+                    accountNumber: e.target.accountNumber?.value,
+                    ifscCode: e.target.ifscCode?.value,
+                    accountHolderName: e.target.accountHolderName?.value,
+                    panNumber: e.target.panNumber?.value || '',
+                    pfNumber: e.target.pfNumber?.value || ''
+                },
+                status: 'Active',
+                rating: 4.0, // Default rating
+                createdAt: new Date().toISOString()
+            };
+
+            // Add teacher to database
+            appState.teachers.push(newTeacher);
+            saveData();
+
+            // Reset form
+            resetForm();
+
+            // Show success message and redirect
+            Toast.show(`Teacher ${newTeacher.name} registered successfully! Teacher ID: ${newTeacher.teacherId}`, 'success');
+
+            // Redirect to teachers list
+            setTimeout(() => {
+                window.location.href = 'teachers-management.html';
+            }, 1500);
+        }
+
+        function resetForm() {
+            const form = document.getElementById('addTeacherForm');
+            if (form) form.reset();
+
+            // Clear additional allowances
+            const additionalList = document.getElementById('additionalAllowancesList');
+            if (additionalList) additionalList.innerHTML = '';
+
+            // Clear skills
+            const skillsList = document.getElementById('skillsList');
+            if (skillsList) skillsList.innerHTML = '';
+
+            // Reset to default values
+            document.getElementById('basicSalary').value = '30000';
+            document.getElementById('hra').value = '6000';
+            document.getElementById('da').value = '3000';
+            document.getElementById('transportAllowance').value = '2000';
+            document.getElementById('pfDeduction').value = '1800';
+            document.getElementById('professionalTax').value = '200';
+            document.getElementById('incomeTax').value = '1500';
+
+            // Auto-generate teacher ID
+            const teacherIdField = document.querySelector('input[name="teacherId"]');
+            if (teacherIdField) {
+                teacherIdField.value = `TCH${appState.teacherIdCounter}`;
+            }
+
+            // Reset tabs
+            switchTab('personal');
+
+            // Update calculations
+            updateSalaryCalculations();
+        }
+
+        // Utility Functions
+        function calculateAge(dob) {
+            const birthDate = new Date(dob);
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const monthDiff = today.getMonth() - birthDate.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+            return age;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-IN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        function exportTeachers() {
+            // This would typically export to Excel or PDF
+            Toast.show('Export functionality will be implemented here', 'info');
+        }
+
+        function printTeacherDetails(id) {
+            // This would print teacher details
+            Toast.show('Print functionality will be implemented here', 'info');
+        }
+    </script>
+</body>
+
+</html>

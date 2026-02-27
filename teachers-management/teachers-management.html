@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Management - School Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ============================================================================
+       MODERN MINIMAL ADMIN DASHBOARD STYLES - 2025/2026 STYLE
+       ========================================================================== */
+
+        :root {
+            --primary: #4376ed;
+            --primary-dark: #f59e0b;
+            --primary-light: #3b82f6;
+            --primary-very-light: #eff6ff;
+
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-400: #9ca3af;
+            --gray-500: #6b7280;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --gray-900: #111827;
+
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        /* Reset & Base */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--gray-100);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--gray-400);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--gray-500);
+        }
+
+        body {
+            background-color: var(--gray-50);
+        }
+
+        /* ============================================================================
+       SIDEBAR
+       ========================================================================== */
+        #sidebar {
+            width: 260px;
+            background-color: var(--gray-200);
+            transition: width 0.35s ease;
+            height: calc(100vh - 64px);
+            position: fixed;
+            top: 64px;
+            margin-top: 20px;
+            left: 0;
+            z-index: 40;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        #sidebar.collapsed {
+            width: 72px;
+        }
+
+        .nav-item {
+            white-space: nowrap;
+            overflow: hidden;
+            transition: all 0.25s ease;
+        }
+
+        .nav-icon {
+            font-size: 1.25rem;
+            color: #93c5fd;
+            min-width: 28px;
+            text-align: center;
+        }
+
+        .nav-text {
+            color: #e5e7eb;
+            transition: all 0.25s ease;
+        }
+
+        /* Collapsed state */
+        #sidebar.collapsed .nav-text {
+            opacity: 0;
+            visibility: hidden;
+            width: 0;
+            margin-left: 0 !important;
+        }
+
+        #sidebar.collapsed .nav-item {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        #sidebar.collapsed .nav-icon {
+            font-size: 1.4rem;
+        }
+
+        /* Tooltips when collapsed */
+        #sidebar.collapsed .nav-item {
+            position: relative;
+        }
+
+        #sidebar.collapsed .nav-item:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: calc(100% + 12px);
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--gray-800);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            z-index: 50;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Hide badges/counters when collapsed */
+        #sidebar.collapsed .ml-auto {
+            display: none;
+        }
+
+        /* Category headers */
+        #sidebar.collapsed .uppercase {
+            opacity: 0;
+            height: 0;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .nav-item:hover {
+            background-color: var(--primary-dark) !important;
+        }
+
+        .nav-item.bg-blue-700,
+        .nav-item[style*="background-color: rgb(29, 78, 216)"] {
+            background-color: var(--primary-dark) !important;
+        }
+
+        /* ============================================================================
+       RESPONSIVE SIDEBAR (Mobile / Tablet)
+       ========================================================================== */
+        @media (max-width: 1023px) {
+            #sidebar {
+                width: 280px !important;
+                transform: translateX(-100%);
+                transition: transform 0.35s ease;
+            }
+
+            #sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            #mainContent {
+                margin-left: 0 !important;
+            }
+
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                inset: 64px 0 0 0;
+                background: rgba(0, 0, 0, 0.45);
+                backdrop-filter: blur(4px);
+                z-index: 39;
+            }
+
+            .sidebar-overlay.active {
+                display: block;
+            }
+        }
+
+        @media (max-width: 640px) {
+            #sidebar.mobile-open {
+                width: 85vw !important;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            #sidebar {
+                transform: translateX(0) !important;
+            }
+
+            #mainContent {
+                margin-left: 260px;
+                transition: margin-left 0.35s ease;
+            }
+
+            #mainContent.sidebar-collapsed {
+                margin-left: 72px;
+            }
+        }
+
+        /* Make sure main content doesn't get overlapped */
+        main#mainContent {
+            min-height: calc(100vh - 64px);
+        }
+
+        /* Custom styles for teacher management */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 16px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s ease-in-out;
+            max-width: 350px;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 50;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Tabs */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .tab-button.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        /* Status badges */
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-active {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+
+        .status-inactive {
+            background-color: #f3f4f6;
+            color: #6b7280;
+        }
+
+        .status-onleave {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+    <!-- Toast Container -->
+    <div id="toastContainer"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-white bg-opacity-80 z-50 flex items-center justify-center">
+        <div class="spinner"></div>
+        <span class="ml-3 text-lg font-semibold text-gray-700">Loading...</span>
+    </div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminDashboard">
+        <!-- Top Navbar -->
+        <nav class="bg-white border-b border-gray-200 text-gray-700 shadow-sm sticky top-0 z-50">
+            <div class="flex items-center justify-between px-4 lg:px-6 py-4">
+                <div class="flex items-center space-x-4">
+                    <button id="sidebarToggle"
+                        class="text-gray-600 hover:bg-gray-100 p-2 rounded-lg transition-all duration-200">
+                        <i id="sidebarToggleIcon" class="fas fa-bars text-xl"></i>
+                    </button>
+                    <div class="flex items-center">
+                        <div class="h-10 w-36  rounded-lg flex items-center justify-center">
+                            <img src="../assets/kunash_logo.png" alt="">
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <div class="hidden md:block">
+                        <div class="text-right">
+
+                        </div>
+                    </div>
+
+                    <!-- Notifications -->
+                    <div class="relative">
+                        <button id="notificationsBtn" class="p-2 hover:bg-gray-100 rounded-full relative">
+                            <i class="fas fa-bell text-gray-600"></i>
+                            <span
+                                class="absolute -top-1 -right-1 h-5 w-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">2</span>
+                        </button>
+                        <!-- Notifications Dropdown -->
+                        <div id="notificationsDropdown"
+                            class="hidden absolute right-0 mt-2 w-80 bg-white text-gray-800 rounded-lg shadow-lg border border-gray-200 z-50">
+                            <div class="p-4 border-b border-gray-200">
+                                <h3 class="font-bold text-lg text-gray-800">Notifications</h3>
+                            </div>
+                            <div class="max-h-96 overflow-y-auto">
+                                <div class="p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer">
+                                    <div class="flex items-start space-x-3">
+                                        <div class="h-10 w-10 bg-blue-50 rounded-full flex items-center justify-center">
+                                            <i class="fas fa-calendar-times text-blue-500"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-semibold text-gray-800">Teacher Leave Request</p>
+                                            <p class="text-sm text-gray-600">Ms. Sharma requested leave for tomorrow</p>
+                                            <p class="text-xs text-gray-500 mt-1">15 min ago</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer">
+                                    <div class="flex items-start space-x-3">
+                                        <div
+                                            class="h-10 w-10 bg-green-50 rounded-full flex items-center justify-center">
+                                            <i class="fas fa-chalkboard-teacher text-green-500"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-semibold text-gray-800">Class Assignment</p>
+                                            <p class="text-sm text-gray-600">Mr. Kumar assigned to Class 10A</p>
+                                            <p class="text-xs text-gray-500 mt-1">2 hours ago</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-4 border-t border-gray-200">
+                                <a href="#"
+                                    class="text-blue-600 hover:text-blue-800 text-sm font-semibold block text-center">View
+                                    All Notifications</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- User Menu -->
+                    <div class="relative">
+                        <button id="userMenuBtn" class="flex items-center space-x-2 p-2 hover:bg-gray-100 rounded-lg">
+                            <div class="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-user-circle text-blue-600"></i>
+                            </div>
+                            <div class="hidden md:block text-left">
+                                <p class="text-sm font-semibold text-gray-800">Admin User</p>
+                                <p class="text-xs text-gray-500">admin@school.com</p>
+                            </div>
+                            <i class="fas fa-chevron-down text-sm text-gray-500"></i>
+                        </button>
+                        <!-- User Menu Dropdown -->
+                        <div id="userMenuDropdown"
+                            class="hidden absolute right-0 mt-2 w-48 bg-white text-gray-800 rounded-lg shadow-lg border border-gray-200 z-50">
+                            <div class="p-4 border-b border-gray-200">
+                                <p class="font-semibold text-gray-800">Admin User</p>
+                                <p class="text-sm text-gray-600">Super Administrator</p>
+                            </div>
+                            <a href="#" class="block px-4 py-3 hover:bg-gray-50 text-sm text-gray-700">
+                                <i class="fas fa-user mr-2 text-gray-500"></i>My Profile
+                            </a>
+                            <a href="#" class="block px-4 py-3 hover:bg-gray-50 text-sm text-gray-700">
+                                <i class="fas fa-cog mr-2 text-gray-500"></i>Settings
+                            </a>
+                            <a href="#"
+                                class="block px-4 py-3 hover:bg-gray-50 text-sm text-gray-700 border-t border-gray-100"
+                                id="logoutBtn">
+                                <i class="fas fa-sign-out-alt mr-2 text-gray-500"></i>Logout
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar shadow-lg">
+            <div class="sidebar-scroll">
+                <div class="space-y-1 p-4">
+                    <a data-tooltip="Dashboard" href="/index.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group">
+                        <i class="fas fa-home text-black nav-icon"></i>
+                        <span class="nav-text text-black">Dashboard</span>
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Student Management</p>
+                    </div>
+
+                    <a data-tooltip="All Students" href="/student-management/student-management.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group">
+                        <i class="fas fa-user-graduate text-black nav-icon"></i>
+                        <span class="nav-text text-black">All Students</span>
+
+                    </a>
+
+                    <a data-tooltip="Add Student" href="/student-management/student-management.html?action=add"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-user-plus text-black nav-icon"></i>
+                        <span class="nav-text text-black">Add Student</span>
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Teacher Management</p>
+                    </div>
+
+                    <!-- Teacher Management Sidebar Links -->
+                    <!-- Teacher Management Sidebar Links -->
+                    <a data-tooltip="Teachers Attendance" href="/teachers-management/teacher-attendance.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group"
+                        id="navTeacherAttendance">
+                        <i class="fas fa-calendar-check text-black nav-icon"></i>
+                        <span class="nav-text text-black">Teachers Attendance</span>
+                    </a>
+
+                    <a data-tooltip="All Teachers" href="/teachers-management/teachers-management.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group"
+                        id="navAllTeachers">
+                        <i class="fas fa-chalkboard-teacher text-black nav-icon"></i>
+                        <span class="nav-text text-black">All Teachers</span>
+                    </a>
+
+                    <a data-tooltip="Add Teacher" href="/teachers-management/teachers-management.html?action=add"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group"
+                        id="navAddTeacher">
+                        <i class="fas fa-user-tie text-black nav-icon"></i>
+                        <span class="nav-text text-black">Add Teacher</span>
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Academic</p>
+                    </div>
+
+                    <a data-tooltip="AssignmentManagement" href="/Academic/assignment.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-tasks text-black nav-icon"></i>
+                        <span class="nav-text text-black">Assignment</span>
+                    </a>
+
+                    <a data-tooltip="Attendance" href="/Academic/attendance.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-calendar-check text-black nav-icon"></i>
+                        <span class="nav-text text-black">Student Attendance</span>
+                    </a>
+
+                    <a data-tooltip="Marks & Reports" href="/Academic/marks-reports.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-chart-line text-black nav-icon"></i>
+                        <span class="nav-text text-black">Marks & Reports</span>
+                    </a>
+
+                    <a data-tooltip="CreateClass" href="/Academic/create-class.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-all duration-200 group">
+                        <i class="fas fa-chalkboard text-black nav-icon"></i>
+                        <span class="nav-text text-black">Create Class</span>
+                    </a>
+
+<a data-tooltip="ExamManagement" href="/Academic/examSchedule.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-calendar-alt text-black nav-icon"></i>
+                        <span class="nav-text text-black">Exam Management</span>
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Time Table</p>
+                    </div>
+
+                    <a data-tooltip="Time Table Management" href="/Time-Table/time-table-management.html"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-calendar-alt text-black nav-icon"></i>
+                        <span class="nav-text text-black">Time Table</span>
+
+                    </a>
+
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Financial</p>
+                    </div>
+
+                    <a href="/fees-management/fee-management.html" onclick="showSection('fees')"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-money-bill-wave text-black nav-icon"></i>
+                        <span class="nav-text text-black">Fees Management</span>
+                        <!-- <span class="ml-auto bg-red-500 text-black text-xs px-2 py-1 rounded-full nav-text">₹45k</span> -->
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">Notice Management</p>
+                    </div>
+
+                    <a data-tooltip="All Notices" href="/notice.html" onclick="switchTab('all')"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group"
+                        id="navAllNotices">
+                        <i class="fas fa-bullhorn text-black nav-icon"></i>
+                        <span class="nav-text text-black">All Notices</span>
+
+                    </a>
+
+                    <div class="pt-4 pb-2">
+                        <p class="text-xs text-black uppercase tracking-wider px-4 nav-text">System</p>
+                    </div>
+
+                    <a data-tooltip="Settings" href="#"
+                        class="nav-item flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 group">
+                        <i class="fas fa-cog text-black nav-icon"></i>
+                        <span class="nav-text text-black">Settings</span>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="mainContent" class="transition-all duration-300">
+            <div class="p-4 lg:p-6">
+                <!-- All Teachers Section -->
+                <div id="allTeachersSection" class="section">
+                    <!-- Page Header -->
+                    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8">
+                        <div>
+                            <h2 class="text-2xl lg:text-3xl font-bold text-gray-800">Teacher Management</h2>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3 mt-4 lg:mt-0">
+                            <button onclick="exportTeachers()"
+                                class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 text-sm font-medium">
+                                <i class="fas fa-download mr-2"></i>Export
+                            </button>
+                            <button onclick="window.location.href='?action=add'"
+                                class="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-200 text-sm font-medium">
+                                <i class="fas fa-plus mr-2"></i>Add New Teacher
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                            <div class="flex items-center">
+                                <div class="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                                    <i class="fas fa-chalkboard-teacher text-blue-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">Total Teachers</p>
+                                    <p class="text-2xl font-bold text-gray-800" id="totalTeachersCount">0</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                            <div class="flex items-center">
+                                <div class="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                                    <i class="fas fa-check-circle text-green-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">Active Teachers</p>
+                                    <p class="text-2xl font-bold text-gray-800" id="activeTeachersCount">0</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                            <div class="flex items-center">
+                                <div class="h-12 w-12 bg-yellow-100 rounded-lg flex items-center justify-center mr-4">
+                                    <i class="fas fa-graduation-cap text-yellow-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">Average Experience</p>
+                                    <p class="text-2xl font-bold text-gray-800" id="avgExperience">0 years</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                            <div class="flex items-center">
+                                <div class="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+                                    <i class="fas fa-book-open text-purple-600 text-xl"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">Subjects Covered</p>
+                                    <p class="text-2xl font-bold text-gray-800" id="subjectsCount">0</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filters and Search -->
+                    <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Search Teachers</label>
+                                <div class="relative">
+                                    <input type="text" id="searchTeacher" placeholder="Name, ID, or Subject..."
+                                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Subject</label>
+                                <select id="filterSubject"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">All Subjects</option>
+                                    <option value="English">English</option>
+                                    <option value="Hindi">Hindi</option>
+                                    <option value="Mathematics">Mathematics</option>
+                                    <option value="Science">Science</option>
+                                    <option value="Social Science">Social Science</option>
+                                    <option value="Physics">Physics</option>
+                                    <option value="Chemistry">Chemistry</option>
+                                    <option value="Biology">Biology</option>
+                                    <option value="Computer Science">Computer Science</option>
+                                    <option value="Arts">Arts</option>
+                                    <option value="Physical Education">Physical Education</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Qualification</label>
+                                <select id="filterQualification"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">All Qualifications</option>
+                                    <option value="Bachelor">Bachelor's Degree</option>
+                                    <option value="Master">Master's Degree</option>
+                                    <option value="PhD">Ph.D.</option>
+                                    <option value="B.Ed.">B.Ed.</option>
+                                    <option value="M.Ed.">M.Ed.</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                                <select id="filterStatus"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    <option value="">All Status</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                    <option value="On Leave">On Leave</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Teachers Table -->
+                    <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full responsive-table">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            <input type="checkbox" id="selectAll" class="rounded border-gray-300">
+                                        </th>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            Teacher Details</th>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            Subject & Classes</th>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            Contact Info</th>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            Status</th>
+                                        <th
+                                            class="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                                            Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="teacherTableBody" class="divide-y divide-gray-200">
+                                    <!-- Will be populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Table Footer -->
+                        <div class="px-4 lg:px-6 py-4 border-t border-gray-200 bg-gray-50">
+                            <div class="flex flex-col lg:flex-row justify-between items-center">
+                                <div class="text-sm text-gray-700 mb-4 lg:mb-0">
+                                    Showing <span id="startCount">0</span> to <span id="endCount">0</span> of <span
+                                        id="totalCount">0</span> teachers
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <button onclick="previousPage()"
+                                        class="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                                        id="prevBtn">
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div class="flex space-x-1" id="pageNumbers">
+                                        <!-- Page numbers will be generated here -->
+                                    </div>
+                                    <button onclick="nextPage()"
+                                        class="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                                        id="nextBtn">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Teacher Section -->
+                <div id="addTeacherSection" class="section hidden">
+                    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8">
+                        <div>
+                            <h2 class="text-2xl lg:text-3xl font-bold text-gray-800">Add New Teacher</h2>
+                            <p class="text-gray-600 mt-2">Complete the form below to register a new teacher</p>
+                        </div>
+                        <button onclick="window.location.href='../teachers-management/teachers-management.html'"
+                            class="mt-4 lg:mt-0 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                            <i class="fas fa-arrow-left mr-2"></i>Back to Teachers
+                        </button>
+                    </div>
+
+                    <!-- Form Tabs -->
+                    <div class="bg-white rounded-xl shadow-lg overflow-hidden mb-6">
+                        <div class="border-b border-gray-200">
+                            <div class="flex overflow-x-auto tab-buttons">
+                                <button onclick="switchTab('personal')"
+                                    class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 active whitespace-nowrap"
+                                    id="personalTab">
+                                    <i class="fas fa-user mr-2"></i>Personal Details
+                                </button>
+                                <button onclick="switchTab('professional')"
+                                    class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                                    id="professionalTab">
+                                    <i class="fas fa-briefcase mr-2"></i>Professional Details
+                                </button>
+                                <button onclick="switchTab('academic')"
+                                    class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                                    id="academicTab">
+                                    <i class="fas fa-graduation-cap mr-2"></i>Academic & Subjects
+                                </button>
+                                <button onclick="switchTab('salary')"
+                                    class="tab-button px-4 lg:px-6 py-4 font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                                    id="salaryTab">
+                                    <i class="fas fa-money-bill-wave mr-2"></i>Salary Details
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Personal Details Tab -->
+                        <div id="personalTabContent" class="tab-content active p-4 lg:p-8 form-tab-container">
+                            <form id="addTeacherForm">
+                                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                                    <!-- Left Column - Photo and Basic Info -->
+                                    <div class="lg:col-span-1">
+                                        <div class="space-y-6">
+                                            <!-- Teacher Photo -->
+                                            <div class="text-center">
+                                                <div class="relative inline-block">
+                                                    <div id="teacherPhotoPreview"
+                                                        class="h-40 w-40 lg:h-48 lg:w-48 bg-gray-200 rounded-full mx-auto mb-4 flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
+                                                        <i
+                                                            class="fas fa-user-tie text-4xl lg:text-6xl text-gray-400"></i>
+                                                    </div>
+                                                    <div class="file-upload">
+                                                        <button type="button"
+                                                            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 text-sm font-medium">
+                                                            <i class="fas fa-camera mr-2"></i>Upload Photo
+                                                        </button>
+                                                        <input type="file" id="teacherPhoto" accept="image/*"
+                                                            class="file-input">
+                                                    </div>
+                                                    <p class="text-xs text-gray-500 mt-2">Max size: 2MB | Formats: JPG,
+                                                        PNG</p>
+                                                </div>
+                                            </div>
+
+                                            <!-- Basic Information -->
+                                            <div class="space-y-4">
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-calendar-alt mr-2"></i>Date of Birth *
+                                                    </label>
+                                                    <input type="date" name="dob" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-venus-mars mr-2"></i>Gender *
+                                                    </label>
+                                                    <select name="gender" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                        <option value="">Select Gender</option>
+                                                        <option value="Male">Male</option>
+                                                        <option value="Female">Female</option>
+                                                        <option value="Other">Other</option>
+                                                    </select>
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-tint mr-2"></i>Blood Group
+                                                    </label>
+                                                    <select name="bloodGroup"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                        <option value="">Select Blood Group</option>
+                                                        <option value="A+">A+</option>
+                                                        <option value="A-">A-</option>
+                                                        <option value="B+">B+</option>
+                                                        <option value="B-">B-</option>
+                                                        <option value="O+">O+</option>
+                                                        <option value="O-">O-</option>
+                                                        <option value="AB+">AB+</option>
+                                                        <option value="AB-">AB-</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Right Column - Form Fields -->
+                                    <div class="lg:col-span-2">
+                                        <div class="space-y-6">
+                                            <!-- Teacher Name -->
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-user mr-2"></i>Full Name *
+                                                </label>
+                                                <input type="text" name="teacherName" required
+                                                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="Enter teacher's full name">
+                                            </div>
+
+                                            <!-- Address -->
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-home mr-2"></i>Address *
+                                                </label>
+                                                <div class="space-y-3">
+                                                    <div>
+                                                        <input type="text" name="addressLine1" required
+                                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                            placeholder="Address Line 1">
+                                                    </div>
+                                                    <div>
+                                                        <input type="text" name="addressLine2"
+                                                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                            placeholder="Address Line 2 (Optional)">
+                                                    </div>
+                                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                                        <input type="text" name="city" required
+                                                            class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                            placeholder="City">
+                                                        <input type="text" name="state" required
+                                                            class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                            placeholder="State">
+                                                        <input type="text" name="pincode" required
+                                                            class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                            placeholder="Pincode">
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Contact Information -->
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-phone mr-2"></i>Contact Number *
+                                                    </label>
+                                                    <input type="tel" name="contactNumber" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="10-digit mobile number">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-envelope mr-2"></i>Email Address *
+                                                    </label>
+                                                    <input type="email" name="email" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="teacher@example.com">
+                                                </div>
+                                            </div>
+
+                                            <!-- Emergency Contact -->
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-user-shield mr-2"></i>Emergency Contact Name *
+                                                    </label>
+                                                    <input type="text" name="emergencyContactName" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="Name of emergency contact">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-phone-square-alt mr-2"></i>Emergency Contact
+                                                        Number *
+                                                    </label>
+                                                    <input type="tel" name="emergencyContactNumber" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="Emergency contact number">
+                                                </div>
+                                            </div>
+
+                                            <!-- Aadhar & PAN -->
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-id-card mr-2"></i>Aadhar Number *
+                                                    </label>
+                                                    <input type="text" name="aadharNumber" maxlength="12" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="12-digit Aadhar number">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                        <i class="fas fa-file-invoice-dollar mr-2"></i>PAN Number *
+                                                    </label>
+                                                    <input type="text" name="panNumber" maxlength="10" required
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="10-character PAN">
+                                                </div>
+                                            </div>
+
+                                            <!-- Medical Information -->
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-heartbeat mr-2"></i>Medical Information
+                                                </label>
+                                                <textarea name="medicalInfo" rows="2"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="Any medical conditions, allergies, etc."></textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Navigation Buttons -->
+                                <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                                    <div></div>
+                                    <button type="button" onclick="switchTab('professional')"
+                                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-200 font-medium">
+                                        Next: Professional Details <i class="fas fa-arrow-right ml-2"></i>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Professional Details Tab -->
+                        <div id="professionalTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                            <div class="space-y-6">
+                                <!-- Employment Details -->
+                                <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-blue-800 mb-4">
+                                        <i class="fas fa-briefcase mr-2"></i>Employment Details
+                                    </h4>
+
+                                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-calendar-day mr-2"></i>Joining Date *
+                                            </label>
+                                            <input type="date" name="joiningDate" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-user-tie mr-2"></i>Designation *
+                                            </label>
+                                            <select name="designation" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Designation</option>
+                                                <option value="Principal">Principal</option>
+                                                <option value="Vice Principal">Vice Principal</option>
+                                                <option value="HOD">Head of Department</option>
+                                                <option value="Senior Teacher">Senior Teacher</option>
+                                                <option value="Teacher">Teacher</option>
+                                                <option value="Assistant Teacher">Assistant Teacher</option>
+                                                <option value="Trainee">Trainee Teacher</option>
+                                                <option value="Librarian">Librarian</option>
+                                                <option value="Counselor">Counselor</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-chart-line mr-2"></i>Total Experience (Years) *
+                                            </label>
+                                            <input type="number" name="totalExperience" required min="0" max="50"
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="Years of experience">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-building mr-2"></i>Department *
+                                            </label>
+                                            <select name="department" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Department</option>
+                                                <option value="Science">Science</option>
+                                                <option value="Mathematics">Mathematics</option>
+                                                <option value="English">English</option>
+                                                <option value="Hindi">Hindi</option>
+                                                <option value="Social Science">Social Science</option>
+                                                <option value="Computer Science">Computer Science</option>
+                                                <option value="Arts">Arts</option>
+                                                <option value="Physical Education">Physical Education</option>
+                                                <option value="Commerce">Commerce</option>
+                                                <option value="Administration">Administration</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-clock mr-2"></i>Employment Type *
+                                            </label>
+                                            <select name="employmentType" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Type</option>
+                                                <option value="Full Time">Full Time</option>
+                                                <option value="Part Time">Part Time</option>
+                                                <option value="Contract">Contract</option>
+                                                <option value="Visiting Faculty">Visiting Faculty</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-id-badge mr-2"></i>Employee ID *
+                                            </label>
+                                            <input type="text" name="employeeId" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                placeholder="EMP001">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Previous Experience -->
+                                <div
+                                    class="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-green-800 mb-4">
+                                        <i class="fas fa-history mr-2"></i>Previous Experience
+                                    </h4>
+
+                                    <div class="space-y-4">
+                                        <div id="experienceEntries">
+                                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 mb-2">School/Organization</label>
+                                                    <input type="text" name="prevSchool[]"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="Previous school name">
+                                                </div>
+
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 mb-2">Position</label>
+                                                    <input type="text" name="prevPosition[]"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="Position held">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">Duration
+                                                        (Years)</label>
+                                                    <input type="number" name="prevDuration[]" min="0" max="50"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="Years">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button type="button" onclick="addExperienceEntry()"
+                                            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200 text-sm font-medium">
+                                            <i class="fas fa-plus mr-2"></i>Add Another Experience
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Navigation Buttons -->
+                                <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                                    <button type="button" onclick="switchTab('personal')"
+                                        class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                        <i class="fas fa-arrow-left mr-2"></i>Back to Personal Details
+                                    </button>
+                                    <button type="button" onclick="switchTab('academic')"
+                                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-200 font-medium">
+                                        Next: Academic & Subjects <i class="fas fa-arrow-right ml-2"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Academic & Subjects Tab -->
+                        <div id="academicTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                            <div class="space-y-6">
+                                <!-- Educational Qualifications -->
+                                <div class="bg-purple-50 border border-purple-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-purple-800 mb-4">
+                                        <i class="fas fa-graduation-cap mr-2"></i>Educational Qualifications
+                                    </h4>
+
+                                    <div class="space-y-4">
+                                        <div id="qualificationEntries">
+                                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 mb-2">Degree</label>
+                                                    <select name="degree[]"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                        <option value="">Select Degree</option>
+                                                        <option value="Bachelor">Bachelor's Degree</option>
+                                                        <option value="Master">Master's Degree</option>
+                                                        <option value="PhD">Ph.D.</option>
+                                                        <option value="B.Ed.">B.Ed.</option>
+                                                        <option value="M.Ed.">M.Ed.</option>
+                                                        <option value="Diploma">Diploma</option>
+                                                    </select>
+                                                </div>
+
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 mb-2">Specialization</label>
+                                                    <input type="text" name="specialization[]"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="e.g., Mathematics, Physics">
+                                                </div>
+
+                                                <div>
+                                                    <label
+                                                        class="block text-sm font-medium text-gray-700 mb-2">University/College</label>
+                                                    <input type="text" name="university[]"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="University name">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-medium text-gray-700 mb-2">Year of
+                                                        Completion</label>
+                                                    <input type="number" name="completionYear[]" min="1950" max="2030"
+                                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                        placeholder="YYYY">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button type="button" onclick="addQualificationEntry()"
+                                            class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-all duration-200 text-sm font-medium">
+                                            <i class="fas fa-plus mr-2"></i>Add Another Qualification
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Subject & Class Assignments -->
+                                <div
+                                    class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-blue-800 mb-4">
+                                        <i class="fas fa-book-open mr-2"></i>Subject & Class Assignments
+                                    </h4>
+
+                                    <div class="space-y-6">
+                                        <!-- Primary Subject -->
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-star mr-2"></i>Primary Subject *
+                                            </label>
+                                            <select name="primarySubject" required
+                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                                <option value="">Select Primary Subject</option>
+                                                <option value="English">English</option>
+                                                <option value="Hindi">Hindi</option>
+                                                <option value="Mathematics">Mathematics</option>
+                                                <option value="Science">Science</option>
+                                                <option value="Social Science">Social Science</option>
+                                                <option value="Physics">Physics</option>
+                                                <option value="Chemistry">Chemistry</option>
+                                                <option value="Biology">Biology</option>
+                                                <option value="Computer Science">Computer Science</option>
+                                                <option value="Arts">Arts</option>
+                                                <option value="Physical Education">Physical Education</option>
+                                            </select>
+                                        </div>
+
+                                        <!-- Additional Subjects -->
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-list-alt mr-2"></i>Additional Subjects
+                                            </label>
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="English"
+                                                        class="rounded border-gray-300">
+                                                    <span>English</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="Hindi"
+                                                        class="rounded border-gray-300">
+                                                    <span>Hindi</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]"
+                                                        value="Mathematics" class="rounded border-gray-300">
+                                                    <span>Mathematics</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="Science"
+                                                        class="rounded border-gray-300">
+                                                    <span>Science</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="Physics"
+                                                        class="rounded border-gray-300">
+                                                    <span>Physics</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="Chemistry"
+                                                        class="rounded border-gray-300">
+                                                    <span>Chemistry</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]" value="Biology"
+                                                        class="rounded border-gray-300">
+                                                    <span>Biology</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="additionalSubjects[]"
+                                                        value="Computer Science" class="rounded border-gray-300">
+                                                    <span>Computer Science</span>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <!-- Class Assignments -->
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                <i class="fas fa-users mr-2"></i>Class Assignments *
+                                            </label>
+                                            <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="1"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 1</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="2"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 2</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="3"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 3</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="4"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 4</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="5"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 5</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="6"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 6</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="7"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 7</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="8"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 8</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="9"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 9</span>
+                                                </label>
+                                                <label
+                                                    class="flex items-center space-x-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input type="checkbox" name="classes[]" value="10"
+                                                        class="rounded border-gray-300">
+                                                    <span>Class 10</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Navigation Buttons -->
+                                <div class="flex justify-between mt-8 pt-6 border-t border-gray-200">
+                                    <button type="button" onclick="switchTab('professional')"
+                                        class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                        <i class="fas fa-arrow-left mr-2"></i>Back to Professional Details
+                                    </button>
+                                    <button type="button" onclick="switchTab('salary')"
+                                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-200 font-medium">
+                                        Next: Salary Details <i class="fas fa-arrow-right ml-2"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Salary Details Tab -->
+                        <div id="salaryTabContent" class="tab-content p-4 lg:p-8 form-tab-container">
+                            <div class="space-y-6">
+                                <!-- Salary Structure -->
+                                <div
+                                    class="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-green-800 mb-4">
+                                        <i class="fas fa-money-check-alt mr-2"></i>Salary Structure
+                                    </h4>
+
+                                    <div class="space-y-4 mb-6">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-money-bill-wave mr-2"></i>Basic Salary *
+                                                </label>
+                                                <input type="number" id="basicSalary" name="basicSalary" required
+                                                    min="0" value="25000"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    onchange="calculateTotalSalary()">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-home mr-2"></i>House Rent Allowance (HRA)
+                                                </label>
+                                                <input type="number" id="hra" name="hra" min="0" value="5000"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    onchange="calculateTotalSalary()">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-utensils mr-2"></i>Dearness Allowance (DA)
+                                                </label>
+                                                <input type="number" id="da" name="da" min="0" value="3000"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    onchange="calculateTotalSalary()">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-car mr-2"></i>Travel Allowance (TA)
+                                                </label>
+                                                <input type="number" id="ta" name="ta" min="0" value="2000"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    onchange="calculateTotalSalary()">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Additional Allowances -->
+                                    <div class="mt-6">
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                                            <i class="fas fa-plus-circle mr-2"></i>Additional Allowances (if any)
+                                        </label>
+                                        <div
+                                            class="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-2">
+                                            <input type="text" id="additionalAllowanceName" placeholder="Allowance name"
+                                                class="flex-1 w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                            <input type="number" id="additionalAllowanceAmount" placeholder="Amount"
+                                                min="0"
+                                                class="w-full sm:w-32 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                            <button type="button" onclick="addAdditionalAllowance()"
+                                                class="w-full sm:w-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
+                                                <i class="fas fa-plus"></i> Add
+                                            </button>
+                                        </div>
+                                        <div id="additionalAllowancesList" class="mt-2 space-y-1">
+                                            <!-- Additional allowances will be added here -->
+                                        </div>
+                                    </div>
+
+                                    <!-- Total Salary Summary -->
+                                    <div class="bg-white rounded-lg p-4 border border-gray-200 mt-4">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="font-semibold text-gray-700">Total Monthly Salary:</span>
+                                            <span class="text-2xl font-bold text-green-600"
+                                                id="totalSalaryDisplay">₹0</span>
+                                        </div>
+                                        <div class="text-sm text-gray-500" id="additionalAllowancesSummary"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Bank Details -->
+                                <div
+                                    class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-blue-800 mb-4">
+                                        <i class="fas fa-university mr-2"></i>Bank Account Details
+                                    </h4>
+
+                                    <div class="space-y-4">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-landmark mr-2"></i>Bank Name *
+                                                </label>
+                                                <input type="text" name="bankName" required
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="Bank name">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-hashtag mr-2"></i>Account Number *
+                                                </label>
+                                                <input type="text" name="accountNumber" required
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="Account number">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-code-branch mr-2"></i>IFSC Code *
+                                                </label>
+                                                <input type="text" name="ifscCode" required
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="IFSC code">
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                    <i class="fas fa-map-marker-alt mr-2"></i>Branch Name
+                                                </label>
+                                                <input type="text" name="branchName"
+                                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                                    placeholder="Branch name">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Salary Summary -->
+                                <div
+                                    class="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg p-6">
+                                    <h4 class="text-lg font-semibold text-purple-800 mb-4">
+                                        <i class="fas fa-file-invoice-dollar mr-2"></i>Salary Summary
+                                    </h4>
+
+                                    <div class="space-y-3">
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Basic Salary:</span>
+                                            <span class="font-medium" id="summaryBasic">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">HRA:</span>
+                                            <span class="font-medium" id="summaryHRA">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">DA:</span>
+                                            <span class="font-medium" id="summaryDA">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">TA:</span>
+                                            <span class="font-medium" id="summaryTA">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Additional Allowances:</span>
+                                            <span class="font-medium" id="summaryAdditional">₹0</span>
+                                        </div>
+                                        <div class="flex justify-between font-bold pt-2 border-t">
+                                            <span>Gross Salary:</span>
+                                            <span id="summaryGross" class="text-lg">₹0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Form Actions -->
+                                <div
+                                    class="flex flex-col lg:flex-row justify-between mt-8 pt-6 border-t border-gray-200">
+                                    <button type="button" onclick="switchTab('academic')"
+                                        class="mb-4 lg:mb-0 px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                        <i class="fas fa-arrow-left mr-2"></i>Back to Academic Details
+                                    </button>
+
+                                    <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                                        <button type="button" onclick="resetForm()"
+                                            class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
+                                            <i class="fas fa-redo mr-2"></i>Reset Form
+                                        </button>
+
+                                        <button type="button" onclick="handleAddTeacher()"
+                                            class="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 font-medium shadow-lg hover:shadow-xl">
+                                            <i class="fas fa-check-circle mr-2"></i>Register Teacher
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- View Teacher Modal -->
+    <div id="viewModalOverlay" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl modal-content w-full max-w-6xl">
+            <!-- Modal content will be loaded dynamically -->
+        </div>
+    </div>
+
+    <!-- Edit Teacher Modal -->
+    <div id="editModalOverlay" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl modal-content w-full max-w-6xl">
+            <!-- Modal content will be loaded dynamically -->
+        </div>
+    </div>
+    <script>
+        // Function to set active sidebar link based on current page/action
+        function setActiveSidebarLink() {
+            // Get current URL and parameters
+            const currentUrl = window.location.href;
+            const urlParams = new URLSearchParams(window.location.search);
+            const action = urlParams.get('action');
+            const path = window.location.pathname;
+
+            // Get the filename from path (handle both with and without leading slash)
+            let filename = path.split('/').pop();
+
+            // If filename is empty or just the base URL, check the full path
+            if (!filename || filename === '' || filename === 'teachers-management') {
+                // Try to get the last part of the path
+                const parts = path.split('/');
+                filename = parts[parts.length - 1] || '';
+            }
+
+            console.log('Current path:', path); // For debugging
+            console.log('Filename:', filename); // For debugging
+            console.log('Action:', action); // For debugging
+
+            // Get all nav items
+            const navAllTeachers = document.getElementById('navAllTeachers');
+            const navAddTeacher = document.getElementById('navAddTeacher');
+            const navTeacherAttendance = document.getElementById('navTeacherAttendance');
+            const navItems = document.querySelectorAll('.nav-item');
+
+            // Remove active class from all nav items first
+            navItems.forEach(item => {
+                item.classList.remove('bg-blue-700', 'text-white');
+                // Reset icon and text colors
+                const icon = item.querySelector('.nav-icon');
+                const text = item.querySelector('.nav-text');
+                if (icon) {
+                    icon.classList.remove('text-white');
+                    icon.classList.add('text-black');
+                }
+                if (text) {
+                    text.classList.remove('text-white');
+                    text.classList.add('text-black');
+                }
+            });
+
+            // Check which page we're on based on filename
+            // Check for Teacher Attendance page (multiple possible filename patterns)
+            if (filename.includes('teacher-attendance') ||
+                filename.includes('teacher_attendance') ||
+                path.includes('teacher-attendance') ||
+                path.includes('teacher_attendance')) {
+
+                console.log('Activating Teacher Attendance link');
+                if (navTeacherAttendance) {
+                    navTeacherAttendance.classList.add('bg-blue-700');
+                    const icon = navTeacherAttendance.querySelector('.nav-icon');
+                    const text = navTeacherAttendance.querySelector('.nav-text');
+                    if (icon) {
+                        icon.classList.remove('text-black');
+                        icon.classList.add('text-white');
+                    }
+                    if (text) {
+                        text.classList.remove('text-black');
+                        text.classList.add('text-white');
+                    }
+                }
+            }
+            // Check for Add Teacher page
+            else if ((filename.includes('teachers-management') || path.includes('teachers-management')) && action === 'add') {
+                console.log('Activating Add Teacher link');
+                if (navAddTeacher) {
+                    navAddTeacher.classList.add('bg-blue-700');
+                    const icon = navAddTeacher.querySelector('.nav-icon');
+                    const text = navAddTeacher.querySelector('.nav-text');
+                    if (icon) {
+                        icon.classList.remove('text-black');
+                        icon.classList.add('text-white');
+                    }
+                    if (text) {
+                        text.classList.remove('text-black');
+                        text.classList.add('text-white');
+                    }
+                }
+            }
+            // Check for All Teachers page
+            else if (filename.includes('teachers-management') || path.includes('teachers-management')) {
+                console.log('Activating All Teachers link');
+                if (navAllTeachers) {
+                    navAllTeachers.classList.add('bg-blue-700');
+                    const icon = navAllTeachers.querySelector('.nav-icon');
+                    const text = navAllTeachers.querySelector('.nav-text');
+                    if (icon) {
+                        icon.classList.remove('text-black');
+                        icon.classList.add('text-white');
+                    }
+                    if (text) {
+                        text.classList.remove('text-black');
+                        text.classList.add('text-white');
+                    }
+                }
+            }
+            // Fallback: check if we're on any page that might be attendance related
+            else if (path.includes('attendance')) {
+                console.log('Fallback: Activating Teacher Attendance link');
+                if (navTeacherAttendance) {
+                    navTeacherAttendance.classList.add('bg-blue-700');
+                    const icon = navTeacherAttendance.querySelector('.nav-icon');
+                    const text = navTeacherAttendance.querySelector('.nav-text');
+                    if (icon) {
+                        icon.classList.remove('text-black');
+                        icon.classList.add('text-white');
+                    }
+                    if (text) {
+                        text.classList.remove('text-black');
+                        text.classList.add('text-white');
+                    }
+                }
+            }
+        }
+
+        // Function to show Add Teacher section
+        function showAddTeacherSection() {
+            // Hide all teachers section
+            const allTeachersSection = document.getElementById('allTeachersSection');
+            const addTeacherSection = document.getElementById('addTeacherSection');
+
+            if (allTeachersSection) allTeachersSection.classList.add('hidden');
+            if (addTeacherSection) addTeacherSection.classList.remove('hidden');
+
+            // Update URL with action parameter without page reload
+            const url = new URL(window.location);
+            url.searchParams.set('action', 'add');
+            window.history.pushState({}, '', url);
+
+            // Update active sidebar link
+            setActiveSidebarLink();
+
+            // Reset form for new teacher
+            resetAddTeacherForm();
+        }
+
+        // Function to show All Teachers section
+        function showAllTeachersSection() {
+            // Hide add teacher section
+            const allTeachersSection = document.getElementById('allTeachersSection');
+            const addTeacherSection = document.getElementById('addTeacherSection');
+
+            if (addTeacherSection) addTeacherSection.classList.add('hidden');
+            if (allTeachersSection) allTeachersSection.classList.remove('hidden');
+
+            // Remove action parameter from URL
+            const url = new URL(window.location);
+            url.searchParams.delete('action');
+            window.history.pushState({}, '', url);
+
+            // Update active sidebar link
+            setActiveSidebarLink();
+
+            // Refresh teachers list
+            loadTeachers();
+        }
+
+        // Function to check URL and show appropriate section
+        function checkUrlAndShowSection() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const action = urlParams.get('action');
+            const path = window.location.pathname;
+
+            // Get filename
+            let filename = path.split('/').pop();
+            if (!filename || filename === '') {
+                const parts = path.split('/');
+                filename = parts[parts.length - 1] || '';
+            }
+
+            const allTeachersSection = document.getElementById('allTeachersSection');
+            const addTeacherSection = document.getElementById('addTeacherSection');
+
+            // Only handle section visibility if we're on teachers-management.html
+            if (filename.includes('teachers-management') || path.includes('teachers-management')) {
+                if (action === 'add') {
+                    if (allTeachersSection) allTeachersSection.classList.add('hidden');
+                    if (addTeacherSection) addTeacherSection.classList.remove('hidden');
+                } else {
+                    if (addTeacherSection) addTeacherSection.classList.add('hidden');
+                    if (allTeachersSection) allTeachersSection.classList.remove('hidden');
+                }
+            }
+
+            // Update active sidebar link
+            setActiveSidebarLink();
+        }
+
+        // Handle browser back/forward buttons
+        window.addEventListener('popstate', function () {
+            checkUrlAndShowSection();
+        });
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('DOM loaded, checking URL...');
+
+            // Check URL and show appropriate section
+            checkUrlAndShowSection();
+
+            // Add click handlers for sidebar links
+            const navAllTeachers = document.getElementById('navAllTeachers');
+            const navAddTeacher = document.getElementById('navAddTeacher');
+            const navTeacherAttendance = document.getElementById('navTeacherAttendance');
+
+            if (navAllTeachers) {
+                navAllTeachers.addEventListener('click', function (e) {
+                    // Allow normal navigation
+                    console.log('Navigating to All Teachers');
+                });
+            }
+
+            if (navAddTeacher) {
+                navAddTeacher.addEventListener('click', function (e) {
+                    // Allow normal navigation
+                    console.log('Navigating to Add Teacher');
+                });
+            }
+
+            if (navTeacherAttendance) {
+                navTeacherAttendance.addEventListener('click', function (e) {
+                    // Allow normal navigation
+                    console.log('Navigating to Teacher Attendance');
+                });
+            }
+
+            // Update the Add New Teacher button
+            const addTeacherBtn = document.querySelector('button[onclick*="?action=add"], .bg-gradient-to-r.from-blue-600');
+            if (addTeacherBtn) {
+                addTeacherBtn.onclick = function (e) {
+                    e.preventDefault();
+                    showAddTeacherSection();
+                };
+            }
+
+            // Update the Back to Teachers button
+            const backBtn = document.querySelector('button[onclick*="teachers-management.html"]');
+            if (backBtn && backBtn.textContent.includes('Back to Teachers')) {
+                backBtn.onclick = function (e) {
+                    e.preventDefault();
+                    showAllTeachersSection();
+                };
+            }
+        });
+
+        // Also run when the page loads from cache
+        window.addEventListener('pageshow', function () {
+            setActiveSidebarLink();
+        });
+
+        // Run on every page load/refresh
+        window.addEventListener('load', function () {
+            setActiveSidebarLink();
+        });
+
+        // Rest of your existing functions remain the same...
+        function resetAddTeacherForm() {
+            const form = document.getElementById('addTeacherForm');
+            if (form) form.reset();
+
+            // Reset any other fields as needed
+            document.getElementById('totalSalaryDisplay').textContent = '₹0';
+            document.getElementById('summaryBasic').textContent = '₹0';
+            document.getElementById('summaryHRA').textContent = '₹0';
+            document.getElementById('summaryDA').textContent = '₹0';
+            document.getElementById('summaryTA').textContent = '₹0';
+            document.getElementById('summaryAdditional').textContent = '₹0';
+            document.getElementById('summaryGross').textContent = '₹0';
+
+            // Clear additional allowances list
+            const additionalList = document.getElementById('additionalAllowancesList');
+            if (additionalList) additionalList.innerHTML = '';
+        }
+
+        function loadTeachers() {
+            // Your existing code to load teachers
+            console.log('Loading teachers...');
+        }
+
+        function exportTeachers() {
+            // Your export logic here
+            console.log('Exporting teachers...');
+        }
+
+        function previousPage() {
+            // Your pagination logic
+        }
+
+        function nextPage() {
+            // Your pagination logic
+        }
+
+        function switchTab(tabName) {
+            // Hide all tab contents
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabContents.forEach(content => content.classList.remove('active'));
+
+            // Remove active class from all tab buttons
+            const tabButtons = document.querySelectorAll('.tab-button');
+            tabButtons.forEach(button => button.classList.remove('active'));
+
+            // Show selected tab content
+            const selectedTab = document.getElementById(tabName + 'TabContent');
+            const selectedButton = document.getElementById(tabName + 'Tab');
+
+            if (selectedTab) selectedTab.classList.add('active');
+            if (selectedButton) selectedButton.classList.add('active');
+        }
+
+        function calculateTotalSalary() {
+            const basic = parseFloat(document.getElementById('basicSalary')?.value) || 0;
+            const hra = parseFloat(document.getElementById('hra')?.value) || 0;
+            const da = parseFloat(document.getElementById('da')?.value) || 0;
+            const ta = parseFloat(document.getElementById('ta')?.value) || 0;
+
+            // Calculate additional allowances
+            let additionalTotal = 0;
+            // Add logic to calculate additional allowances
+
+            const total = basic + hra + da + ta + additionalTotal;
+
+            // Update displays
+            document.getElementById('totalSalaryDisplay').textContent = '₹' + total.toLocaleString();
+            document.getElementById('summaryBasic').textContent = '₹' + basic.toLocaleString();
+            document.getElementById('summaryHRA').textContent = '₹' + hra.toLocaleString();
+            document.getElementById('summaryDA').textContent = '₹' + da.toLocaleString();
+            document.getElementById('summaryTA').textContent = '₹' + ta.toLocaleString();
+            document.getElementById('summaryGross').textContent = '₹' + total.toLocaleString();
+        }
+
+        function addExperienceEntry() {
+            const container = document.getElementById('experienceEntries');
+            const newEntry = document.createElement('div');
+            newEntry.className = 'grid grid-cols-1 md:grid-cols-3 gap-4 mb-4';
+            newEntry.innerHTML = `
+        <div>
+            <input type="text" name="prevSchool[]" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Previous school name">
+        </div>
+        <div>
+            <input type="text" name="prevPosition[]" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Position held">
+        </div>
+        <div class="flex items-center space-x-2">
+            <input type="number" name="prevDuration[]" min="0" max="50" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg" placeholder="Years">
+            <button type="button" onclick="this.parentElement.parentElement.remove()" class="text-red-600 hover:text-red-800">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    `;
+            container.appendChild(newEntry);
+        }
+
+        function addQualificationEntry() {
+            const container = document.getElementById('qualificationEntries');
+            const newEntry = document.createElement('div');
+            newEntry.className = 'grid grid-cols-1 md:grid-cols-4 gap-4 mb-4';
+            newEntry.innerHTML = `
+        <div>
+            <select name="degree[]" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                <option value="">Select Degree</option>
+                <option value="Bachelor">Bachelor's Degree</option>
+                <option value="Master">Master's Degree</option>
+                <option value="PhD">Ph.D.</option>
+                <option value="B.Ed.">B.Ed.</option>
+                <option value="M.Ed.">M.Ed.</option>
+                <option value="Diploma">Diploma</option>
+            </select>
+        </div>
+        <div>
+            <input type="text" name="specialization[]" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Specialization">
+        </div>
+        <div>
+            <input type="text" name="university[]" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="University">
+        </div>
+        <div class="flex items-center space-x-2">
+            <input type="number" name="completionYear[]" min="1950" max="2030" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg" placeholder="Year">
+            <button type="button" onclick="this.parentElement.parentElement.remove()" class="text-red-600 hover:text-red-800">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    `;
+            container.appendChild(newEntry);
+        }
+
+        function addAdditionalAllowance() {
+            const name = document.getElementById('additionalAllowanceName')?.value;
+            const amount = document.getElementById('additionalAllowanceAmount')?.value;
+
+            if (!name || !amount) {
+                alert('Please enter both allowance name and amount');
+                return;
+            }
+
+            const list = document.getElementById('additionalAllowancesList');
+            const summary = document.getElementById('additionalAllowancesSummary');
+
+            const item = document.createElement('div');
+            item.className = 'flex justify-between items-center py-1';
+            item.innerHTML = `
+        <span class="text-sm">${name}: ₹${parseFloat(amount).toLocaleString()}</span>
+        <button type="button" onclick="this.parentElement.remove(); updateAdditionalAllowancesSummary(); calculateTotalSalary();" class="text-red-600 hover:text-red-800 text-xs">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+
+            list.appendChild(item);
+
+            // Clear inputs
+            document.getElementById('additionalAllowanceName').value = '';
+            document.getElementById('additionalAllowanceAmount').value = '';
+
+            // Update summary and total
+            updateAdditionalAllowancesSummary();
+            calculateTotalSalary();
+        }
+
+        function updateAdditionalAllowancesSummary() {
+            const list = document.getElementById('additionalAllowancesList');
+            const items = list.querySelectorAll('div');
+            let total = 0;
+            let summary = '';
+
+            items.forEach(item => {
+                const text = item.querySelector('span')?.textContent || '';
+                const match = text.match(/₹([\d,]+)/);
+                if (match) {
+                    total += parseFloat(match[1].replace(/,/g, ''));
+                }
+                summary += text + '<br>';
+            });
+
+            document.getElementById('summaryAdditional').textContent = '₹' + total.toLocaleString();
+            document.getElementById('additionalAllowancesSummary').innerHTML = summary || 'No additional allowances';
+        }
+
+        function handleAddTeacher() {
+            // Validate form
+            const form = document.getElementById('addTeacherForm');
+            if (!form.checkValidity()) {
+                alert('Please fill all required fields');
+                return;
+            }
+
+            // Collect form data
+            const formData = new FormData(form);
+            const teacherData = {};
+
+            formData.forEach((value, key) => {
+                if (teacherData[key]) {
+                    if (!Array.isArray(teacherData[key])) {
+                        teacherData[key] = [teacherData[key]];
+                    }
+                    teacherData[key].push(value);
+                } else {
+                    teacherData[key] = value;
+                }
+            });
+
+            // Add salary data
+            teacherData.totalSalary = parseFloat(document.getElementById('totalSalaryDisplay')?.textContent?.replace('₹', '')?.replace(/,/g, '')) || 0;
+
+            // Here you would typically send the data to your backend
+            console.log('Teacher Data:', teacherData);
+
+            // Show success message
+            alert('Teacher registered successfully!');
+
+            // Redirect to all teachers section
+            showAllTeachersSection();
+        }
+    </script>
+
+    <script>
+    // ────────────────────────────────────────────────
+    //  JWT Token Validation + Back/Forward Protection
+    //  (Paste this as early as possible in <script>)
+    // ────────────────────────────────────────────────
+
+    function isTokenValid() {
+        const token = localStorage.getItem('admin_jwt_token');
+        if (!token) return false;
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            return Date.now() < (payload.exp * 1000);
+        } catch (err) {
+            console.warn('Invalid token format:', err);
+            return false;
+        }
+    }
+
+    // Run immediately on page load
+    if (!isTokenValid()) {
+        localStorage.removeItem('admin_jwt_token');
+        localStorage.removeItem('admin_mobile');
+        window.location.replace('/login.html');
+    }
+
+    // Re-validate when page is restored from history (back/forward button)
+    window.addEventListener('pageshow', function(event) {
+        // This runs on normal load AND when coming back via browser history
+        if (!isTokenValid()) {
+            localStorage.removeItem('admin_jwt_token');
+            localStorage.removeItem('admin_mobile');
+            window.location.replace('/login.html');
+        }
+    });
+
+    // Optional: Also listen to popstate (extra safety for some browsers)
+    window.addEventListener('popstate', function() {
+        if (!isTokenValid()) {
+            localStorage.removeItem('admin_jwt_token');
+            localStorage.removeItem('admin_mobile');
+            window.location.replace('/login.html');
+        }
+    });
+
+    // If you want to hide content until validation passes (prevents flash)
+    document.addEventListener('DOMContentLoaded', function() {
+        // If token is invalid at this point, redirect (should already be caught above)
+        if (!isTokenValid()) {
+            window.location.replace('/login.html');
+        }
+        // Optional: show your main content only after check
+        // document.getElementById('protectedContent')?.classList.remove('hidden');
+    });
+</script>
+    <!-- Link to external JavaScript file -->
+    <script src="/logout/logout.js"></script>
+    <script src="/teachers-management/teachers-management.js"></script>
+</body>
+
+</html>
