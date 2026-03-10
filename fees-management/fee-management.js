@@ -1,234 +1,318 @@
 // ============================================================================
-// FEES MANAGEMENT MODULE - MAIN JAVASCRIPT
+// FEES MANAGEMENT MODULE - BACKEND INTEGRATED
+// Base URL: http://localhost:8084
+// Design is UNCHANGED — only data source is now the real backend
 // ============================================================================
 
-// Global variables
-let currentFeesTab = 'students';
-let monthlyCollectionChart = null;
-let feeStatusChart = null;
-let selectedStudentForPayment = null;
-let receiptsData = [];
-let studentsFeesData = [];
-let selectedInstallmentForPayment = null;
-let currentSelectedInstallmentIndex = -1;
-let customAmountInstallment = null;
-let qrCodeInstance = null;
+const FM_BASE = 'http://localhost:8084';
 
-// Initialize on page load
+// ─── Global State ────────────────────────────────────────────────────────────
+let currentFeesTab            = 'students';
+let selectedStudentForPayment = null;
+let receiptsData              = [];          // from backend transactions
+let studentsFeesData          = [];          // from backend fees list
+let selectedInstallmentForPayment   = null;
+let currentSelectedInstallmentIndex = -1;
+let customAmountInstallment   = null;
+let qrCodeInstance            = null;
+
+// ─── Auth Helper ─────────────────────────────────────────────────────────────
+function fmAuthHeaders(json = false) {
+    const token = localStorage.getItem('admin_jwt_token');
+    const h = { 'Authorization': `Bearer ${token}` };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+}
+
+// ─── Toast Helper ────────────────────────────────────────────────────────────
+function showToast(message, type = 'info') {
+    const toastContainer = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${
+        type === 'success' ? 'bg-green-100 border border-green-200 text-green-800' :
+        type === 'error'   ? 'bg-red-100 border border-red-200 text-red-800' :
+                             'bg-blue-100 border border-blue-200 text-blue-800'}`;
+    toast.innerHTML = `
+        <div class="flex items-center">
+            <i class="fas ${
+                type === 'success' ? 'fa-check-circle' :
+                type === 'error'   ? 'fa-exclamation-circle' : 'fa-info-circle'} mr-3"></i>
+            <div>${message}</div>
+        </div>`;
+    toastContainer.appendChild(toast);
+    setTimeout(() => toast.classList.add('show'), 10);
+    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 5000);
+}
+
+function showLoading(show) {
+    document.getElementById('loadingOverlay')?.classList.toggle('hidden', !show);
+}
+
+// ============================================================================
+//  INIT
+// ============================================================================
 document.addEventListener('DOMContentLoaded', function () {
     initializeSidebar();
     initializeDatePickers();
-    loadFeesData();
+    loadFeesData();          // ← real backend call
     setupEventListeners();
 
-    // Check URL parameters for specific views
     const urlParams = new URLSearchParams(window.location.search);
     const view = urlParams.get('view');
     if (view) {
-        switch (view) {
-            case 'structure':
-                switchFeesTab('students');
-                break;
-            case 'history':
-                switchFeesTab('receipts');
-                break;
-            case 'reports':
-                switchFeesTab('reports');
-                break;
-        }
+        const map = { structure: 'students', history: 'receipts', reports: 'reports' };
+        if (map[view]) switchFeesTab(map[view]);
     }
 });
 
-// Initialize sidebar functionality
+// ============================================================================
+//  SIDEBAR + DROPDOWNS + DATE PICKERS  (unchanged from original)
+// ============================================================================
 function initializeSidebar() {
-    const sidebar = document.getElementById('sidebar');
+    const sidebar       = document.getElementById('sidebar');
     const sidebarToggle = document.getElementById('sidebarToggle');
     const sidebarToggleIcon = document.getElementById('sidebarToggleIcon');
-    const mainContent = document.getElementById('mainContent');
+    const mainContent   = document.getElementById('mainContent');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
 
     sidebarToggle.addEventListener('click', function () {
         if (window.innerWidth < 1024) {
-            // Mobile toggle
             sidebar.classList.toggle('mobile-open');
             sidebarOverlay.classList.toggle('active');
         } else {
-            // Desktop toggle
             sidebar.classList.toggle('collapsed');
             mainContent.classList.toggle('sidebar-collapsed');
             sidebarToggleIcon.classList.toggle('fa-bars');
             sidebarToggleIcon.classList.toggle('fa-times');
         }
     });
-
-    // Close sidebar on overlay click (mobile)
     sidebarOverlay.addEventListener('click', function () {
         sidebar.classList.remove('mobile-open');
         sidebarOverlay.classList.remove('active');
     });
-
-    // Initialize dropdowns
     initializeDropdowns();
 }
 
-// Initialize dropdown menus
 function initializeDropdowns() {
-    const notificationsBtn = document.getElementById('notificationsBtn');
+    const notificationsBtn      = document.getElementById('notificationsBtn');
     const notificationsDropdown = document.getElementById('notificationsDropdown');
-    const userMenuBtn = document.getElementById('userMenuBtn');
-    const userMenuDropdown = document.getElementById('userMenuDropdown');
+    const userMenuBtn           = document.getElementById('userMenuBtn');
+    const userMenuDropdown      = document.getElementById('userMenuDropdown');
 
     notificationsBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         notificationsDropdown.classList.toggle('hidden');
         userMenuDropdown.classList.add('hidden');
     });
-
     userMenuBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         userMenuDropdown.classList.toggle('hidden');
         notificationsDropdown.classList.add('hidden');
     });
-
-    // Close dropdowns when clicking outside
     document.addEventListener('click', function () {
         notificationsDropdown.classList.add('hidden');
         userMenuDropdown.classList.add('hidden');
     });
 }
 
-// Initialize date pickers
 function initializeDatePickers() {
-    // Date range pickers
-    flatpickr("#receiptDateRange", {
-        mode: "range",
-        dateFormat: "Y-m-d",
-        defaultDate: ["2024-01-01", "2024-12-31"]
-    });
-
-    flatpickr("#reportDateRange", {
-        mode: "range",
-        dateFormat: "Y-m-d",
-        defaultDate: ["2024-04-01", "2024-09-30"]
-    });
-
-    // Set today's date for payment date
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('paymentDate').value = today;
+    flatpickr('#receiptDateRange', { mode: 'range', dateFormat: 'Y-m-d' });
+    flatpickr('#reportDateRange',  { mode: 'range', dateFormat: 'Y-m-d' });
+    document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
 }
 
-// Load initial fees data
-function loadFeesData() {
-    // Simulate API call delay
-    setTimeout(() => {
-        // Load students fees data with installment structures
-        studentsFeesData = getSampleStudentsFeesData();
-        
-        // Calculate student status based on installments
-        studentsFeesData.forEach(student => {
-            updateStudentStatusFromInstallments(student);
-        });
-        
-        populateFeesTable(studentsFeesData);
-
-        // Load receipts data
-        receiptsData = getSampleReceiptsData();
-        populateReceiptsGrid(receiptsData);
-
-        // Update stats
-        updateFeesStats();
-    }, 500);
-}
-
-// Setup event listeners
 function setupEventListeners() {
-    // Payment method change listener
-    const paymentMethodRadios = document.querySelectorAll('input[name="paymentMethodModal"]');
-    paymentMethodRadios.forEach(radio => {
-        radio.addEventListener('change', function () {
-            togglePaymentMethodDetails(this.value);
-        });
+    document.querySelectorAll('input[name="paymentMethodModal"]').forEach(r => {
+        r.addEventListener('change', function () { togglePaymentMethodDetails(this.value); });
     });
 
-    // Student search input
-    const studentSearchInput = document.getElementById('studentSearchInput');
-    studentSearchInput.addEventListener('input', function () {
+    document.getElementById('studentSearchInput').addEventListener('input', function () {
         searchStudents(this.value);
     });
 
-    // Custom amount input
-    const customAmountInput = document.getElementById('customPaymentAmount');
-    customAmountInput.addEventListener('input', function() {
-        const maxAmount = customAmountInstallment ? customAmountInstallment.amount - (customAmountInstallment.paid || 0) : 0;
-        if (parseInt(this.value) > maxAmount) {
-            this.value = maxAmount;
-        }
+    document.getElementById('customPaymentAmount').addEventListener('input', function () {
+        const max = customAmountInstallment
+            ? customAmountInstallment.amount - (customAmountInstallment.paid || 0) : 0;
+        if (parseInt(this.value) > max) this.value = max;
         updateRemainingAmountDisplay();
     });
 
-    // Payment amount input change
-    document.getElementById('paymentAmount').addEventListener('input', function() {
+    document.getElementById('paymentAmount').addEventListener('input', function () {
         updatePaymentSummary();
-        const paymentMethod = document.querySelector('input[name="paymentMethodModal"]:checked').value;
-        if (paymentMethod === 'online' && this.value) {
-            generateQRCodeForPayment();
-        }
+        const method = document.querySelector('input[name="paymentMethodModal"]:checked').value;
+        if (method === 'online' && this.value) generateQRCodeForPayment();
     });
 
-    // Payment method change
-    document.querySelectorAll('input[name="paymentMethodModal"]').forEach(radio => {
-        radio.addEventListener('change', function() {
+    document.querySelectorAll('input[name="paymentMethodModal"]').forEach(r => {
+        r.addEventListener('change', function () {
             if (this.value === 'online' && document.getElementById('paymentAmount').value) {
                 generateQRCodeForPayment();
             }
         });
     });
 
-    // Filters
     document.getElementById('searchStudentFees').addEventListener('input', filterFeesTable);
     document.getElementById('filterClassFees').addEventListener('change', filterFeesTable);
     document.getElementById('filterFeeStatusFees').addEventListener('change', filterFeesTable);
-
-    // Logout button
-    // document.getElementById('logoutBtn').addEventListener('click', function (e) {
-    //     e.preventDefault();
-    //     showToast('Logged out successfully', 'success');
-    //     // In a real app, you would redirect to login page
-    //     setTimeout(() => {
-    //         window.location.href = '../login.html';
-    //     }, 1500);
-    // });
 }
 
-// Switch between fees tabs
+// ============================================================================
+//  LOAD DATA FROM BACKEND
+// ============================================================================
+async function loadFeesData() {
+    showLoading(true);
+    try {
+        // 1. Fetch all fees from backend
+        const feesRes = await fetch(`${FM_BASE}/api/fees/get-all-fees`, { headers: fmAuthHeaders() });
+        if (!feesRes.ok) throw new Error('Failed to load fees');
+        const allFees = await feesRes.json();
+
+        // 2. Map backend FeesResponseDto → internal student object
+        studentsFeesData = allFees.map(f => mapFeesToStudent(f));
+
+        populateFeesTable(studentsFeesData);
+        updateFeesStats();
+
+        // 3. Fetch transactions for receipts tab
+        const txRes = await fetch(`${FM_BASE}/api/transaction/get-all-transactions`, { headers: fmAuthHeaders() });
+        if (txRes.ok) {
+            const txList = await txRes.json();
+            receiptsData = txList.map(t => mapTransactionToReceipt(t));
+            populateReceiptsGrid(receiptsData);
+        }
+
+    } catch (err) {
+        console.error('loadFeesData error:', err);
+        showToast('Failed to load fees data: ' + err.message, 'error');
+    } finally {
+        showLoading(false);
+    }
+}
+
+// Map FeesResponseDto → internal format used by the UI
+function mapFeesToStudent(f) {
+    const insts = (f.installmentsList || []).map(i => ({
+        installmentId: i.installmentId,
+        amount:        i.amount        || 0,
+        paid:          i.status === 'PAID' ? (i.amount || 0) : (i.addonAmount > 0 ? i.addonAmount : 0),
+        dueDate:       i.dueDate       || null,
+        paidDate:      i.paidDate      || null,
+        status:        (i.status || 'PENDING').toLowerCase(),   // keep lowercase for UI
+        paymentMode:   i.paymentMode   || null,
+        transactionReference: i.transactionReference || null,
+        addonAmount:   i.addonAmount   || 0
+    }));
+
+    const totalPaid = (f.initialAmount || 0) +
+        insts.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount, 0);
+
+    return {
+        // IDs
+        feesId:    f.id,
+        stdId:     f.studentId,
+        id:        f.studentRollNumber || String(f.studentId),
+
+        // Display
+        name:      f.studentName       || 'Unknown',
+        parent:    'Parent',
+        class:     f.studentClass      || '-',
+        section:   f.studentSection    || '-',
+
+        // Money
+        total:     f.totalFees         || 0,
+        paid:      totalPaid,
+        balance:   f.remainingFees     || 0,
+        initialAmount: f.initialAmount || 0,
+
+        // Status
+        status:    mapPaymentStatus(f.paymentStatus),
+
+        // Fee breakdown
+        admissionFees: f.admissionFees || 0,
+        uniformFees:   f.uniformFees   || 0,
+        bookFees:      f.bookFees       || 0,
+        tuitionFees:   f.tuitionFees   || 0,
+        additionalFeesList: f.additionalFeesList || {},
+        paymentMode:   f.paymentMode   || '-',
+        academicYear:  f.academicYear  || '-',
+        cashierName:   f.cashierName   || '-',
+        transactionId: f.transactionId || '',
+
+        // Installments
+        installments: insts
+    };
+}
+
+function mapPaymentStatus(backendStatus) {
+    const s = (backendStatus || '').toUpperCase();
+    if (s === 'FULLY PAID')    return 'Paid';
+    if (s === 'PARTIALLY PAID') return 'Partial Paid';
+    return 'Unpaid';
+}
+
+// Map TransactionEntity → receipt display object
+function mapTransactionToReceipt(t) {
+    const inst = t.installment || {};
+    return {
+        receiptNo:   'TXN-' + t.transId,
+        studentName: 'Student #' + (t.studentId || ''),
+        studentId:   String(t.studentId || ''),
+        class:       '-',
+        amount:      t.amountPaid || 0,
+        date:        t.paymentDate
+            ? new Date(t.paymentDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })
+            : '-',
+        method:      t.paymentMode
+            ? t.paymentMode.charAt(0).toUpperCase() + t.paymentMode.slice(1).toLowerCase()
+            : 'Cash',
+        bankName:    '-',
+        transactionId: t.transactionId || '',
+        installmentNumber: inst.installmentId || '-',
+        remarks:     t.remarks || ''
+    };
+}
+
+// ============================================================================
+//  TABS
+// ============================================================================
 function switchFeesTab(tabName) {
-    // Update active tab button
-    document.querySelectorAll('.tab-button').forEach(btn => {
-        btn.classList.remove('active');
-    });
+    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
     document.getElementById(`${tabName}Tab`).classList.add('active');
-
-    // Show active tab content
-    document.querySelectorAll('.tab-content').forEach(content => {
-        content.classList.remove('active');
-    });
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`${tabName}TabContent`).classList.add('active');
-
     currentFeesTab = tabName;
 }
 
-// Populate fees table with data
+// ============================================================================
+//  FEES TABLE
+// ============================================================================
 function populateFeesTable(students) {
-    const tableBody = document.getElementById('feesTableBody');
-    tableBody.innerHTML = '';
+    const tbody = document.getElementById('feesTableBody');
+    tbody.innerHTML = '';
+
+    if (!students || students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center text-gray-500">
+            <i class="fas fa-inbox text-4xl mb-3 text-gray-300 block"></i>No fee records found</td></tr>`;
+        return;
+    }
 
     students.forEach(student => {
-        const statusClass = getStatusClass(student.status);
-        const progressPercent = (student.paid / student.total) * 100;
+        const statusClass     = getStatusClass(student.status);
+        const progressPercent = student.total > 0 ? (student.paid / student.total) * 100 : 0;
 
-        const row = document.createElement('tr');
-        row.className = 'hover:bg-gray-50 transition-all duration-200';
-        row.innerHTML = `
+        // Installment summary pills
+        const insts       = student.installments || [];
+        const paidInsts   = insts.filter(i => i.status === 'paid').length;
+        const pendInsts   = insts.filter(i => i.status !== 'paid').length;
+        const instPills   = insts.length > 0 ? `
+            <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+                <span style="background:#d1fae5;color:#065f46;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;">✓ ${paidInsts} Paid</span>
+                ${pendInsts > 0 ? `<span style="background:#fee2e2;color:#991b1b;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;">⏳ ${pendInsts} Pending</span>` : ''}
+            </div>` : '';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50 transition-all duration-200';
+        tr.innerHTML = `
             <td class="px-4 lg:px-6 py-4">
                 <div class="flex items-center">
                     <div class="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
@@ -241,22 +325,23 @@ function populateFeesTable(students) {
                 </div>
             </td>
             <td class="px-4 lg:px-6 py-4">
-                <span class="font-medium text-gray-800">${student.class}</span>
+                <span class="font-medium text-gray-800">Class ${student.class}</span>
                 <p class="text-sm text-gray-600">Section ${student.section}</p>
             </td>
             <td class="px-4 lg:px-6 py-4">
-                <p class="font-semibold text-gray-800">₹${student.total.toLocaleString()}</p>
+                <p class="font-semibold text-gray-800">₹${student.total.toLocaleString('en-IN')}</p>
             </td>
             <td class="px-4 lg:px-6 py-4">
-                <p class="font-medium text-green-600">₹${student.paid.toLocaleString()}</p>
+                <p class="font-medium text-green-600">₹${student.paid.toLocaleString('en-IN')}</p>
                 <div class="progress-bar w-24 mt-1">
-                    <div class="progress-fill ${progressPercent >= 100 ? 'bg-green-500' : progressPercent >= 50 ? 'bg-yellow-500' : 'bg-red-500'}" 
-                         style="width: ${Math.min(progressPercent, 100)}%"></div>
+                    <div class="progress-fill ${progressPercent >= 100 ? 'bg-green-500' : progressPercent >= 50 ? 'bg-yellow-500' : 'bg-red-500'}"
+                         style="width:${Math.min(progressPercent, 100)}%"></div>
                 </div>
+                ${instPills}
             </td>
             <td class="px-4 lg:px-6 py-4">
                 <p class="font-medium ${student.balance > 0 ? 'text-red-600' : 'text-green-600'}">
-                    ₹${student.balance.toLocaleString()}
+                    ₹${student.balance.toLocaleString('en-IN')}
                 </p>
             </td>
             <td class="px-4 lg:px-6 py-4">
@@ -264,69 +349,80 @@ function populateFeesTable(students) {
             </td>
             <td class="px-4 lg:px-6 py-4">
                 <div class="flex space-x-2">
-                    <button onclick="viewStudentFees('${student.id}')" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200" title="View Details">
+                    <button onclick="viewStudentFees('${student.id}')"
+                        class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200" title="View Details">
                         <i class="fas fa-eye"></i>
                     </button>
-                    <button onclick="collectPaymentForStudent('${student.id}')" class="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200" title="Collect Payment">
+                    <button onclick="collectPaymentForStudent('${student.id}')"
+                        class="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200" title="Collect Payment">
                         <i class="fas fa-money-bill-wave"></i>
                     </button>
-                    <button onclick="sendReminder('${student.id}')" class="p-2 text-yellow-600 hover:bg-yellow-50 rounded-lg transition-all duration-200" title="Send Reminder">
+                    <button onclick="sendReminder('${student.id}')"
+                        class="p-2 text-yellow-600 hover:bg-yellow-50 rounded-lg transition-all duration-200" title="Send Reminder">
                         <i class="fas fa-bell"></i>
                     </button>
                 </div>
-            </td>
-        `;
-        tableBody.appendChild(row);
+            </td>`;
+        tbody.appendChild(tr);
     });
 }
 
-// Filter fees table
 function filterFeesTable() {
-    const searchTerm = document.getElementById('searchStudentFees').value.toLowerCase();
-    const classFilter = document.getElementById('filterClassFees').value;
-    const statusFilter = document.getElementById('filterFeeStatusFees').value;
+    const search  = document.getElementById('searchStudentFees').value.toLowerCase();
+    const cls     = document.getElementById('filterClassFees').value;
+    const status  = document.getElementById('filterFeeStatusFees').value;
 
-    const filteredStudents = studentsFeesData.filter(student => {
-        const matchesSearch = searchTerm === '' ||
-            student.name.toLowerCase().includes(searchTerm) ||
-            student.id.toLowerCase().includes(searchTerm) ||
-            student.parent.toLowerCase().includes(searchTerm);
-
-        const matchesClass = classFilter === '' || student.class === classFilter;
-
-        const matchesStatus = statusFilter === '' ||
-            (statusFilter === 'paid' && student.status === 'Paid') ||
-            (statusFilter === 'partial' && student.status === 'Partial Paid') ||
-            (statusFilter === 'unpaid' && student.status === 'Unpaid');
-
-        return matchesSearch && matchesClass && matchesStatus;
+    const filtered = studentsFeesData.filter(s => {
+        const matchSearch = !search ||
+            s.name.toLowerCase().includes(search) ||
+            s.id.toLowerCase().includes(search);
+        const matchClass  = !cls    || s.class === cls;
+        const matchStatus = !status ||
+            (status === 'paid'    && s.status === 'Paid')         ||
+            (status === 'partial' && s.status === 'Partial Paid') ||
+            (status === 'unpaid'  && s.status === 'Unpaid');
+        return matchSearch && matchClass && matchStatus;
     });
 
-    populateFeesTable(filteredStudents);
+    populateFeesTable(filtered);
 }
 
-// Populate receipts grid
-function populateReceiptsGrid(receipts) {
-    const receiptsGrid = document.getElementById('receiptsGrid');
-    const noReceiptsMessage = document.getElementById('noReceiptsMessage');
+// ============================================================================
+//  STATS
+// ============================================================================
+function updateFeesStats() {
+    let totalCollected = 0, totalPending = 0;
+    studentsFeesData.forEach(s => {
+        totalCollected += s.paid;
+        if (s.balance > 0) totalPending += s.balance;
+    });
+    document.getElementById('totalFeesCollected').textContent = '₹' + totalCollected.toLocaleString('en-IN');
+    document.getElementById('pendingPayments').textContent    = '₹' + totalPending.toLocaleString('en-IN');
+}
 
-    if (receipts.length === 0) {
-        receiptsGrid.classList.add('hidden');
-        noReceiptsMessage.classList.remove('hidden');
+// ============================================================================
+//  RECEIPTS  (from backend transactions)
+// ============================================================================
+function populateReceiptsGrid(receipts) {
+    const grid     = document.getElementById('receiptsGrid');
+    const noMsg    = document.getElementById('noReceiptsMessage');
+
+    if (!receipts || receipts.length === 0) {
+        grid.classList.add('hidden');
+        noMsg.classList.remove('hidden');
         return;
     }
 
-    receiptsGrid.classList.remove('hidden');
-    noReceiptsMessage.classList.add('hidden');
-    receiptsGrid.innerHTML = '';
+    grid.classList.remove('hidden');
+    noMsg.classList.add('hidden');
+    grid.innerHTML = '';
 
     receipts.forEach(receipt => {
-        const methodIcon = getPaymentMethodIcon(receipt.method);
+        const methodIcon  = getPaymentMethodIcon(receipt.method);
         const methodColor = getPaymentMethodColor(receipt.method);
-        
-        const receiptCard = document.createElement('div');
-        receiptCard.className = 'bg-white border border-gray-200 rounded-xl p-5 receipt-item';
-        receiptCard.innerHTML = `
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-gray-200 rounded-xl p-5 receipt-item';
+        card.innerHTML = `
             <div class="flex justify-between items-start mb-4">
                 <div>
                     <p class="text-sm font-semibold text-gray-600">${receipt.receiptNo}</p>
@@ -334,77 +430,66 @@ function populateReceiptsGrid(receipts) {
                     <p class="text-sm text-gray-600">${receipt.class} | ${receipt.date}</p>
                 </div>
                 <div class="text-right">
-                    <p class="text-xl font-bold text-green-600">₹${receipt.amount.toLocaleString()}</p>
+                    <p class="text-xl font-bold text-green-600">₹${Number(receipt.amount).toLocaleString('en-IN')}</p>
                     <span class="inline-block px-3 py-1 text-xs font-medium rounded-full ${methodColor.bg} ${methodColor.text}">
                         <i class="fas fa-${methodIcon} mr-1"></i>${receipt.method}
                     </span>
                 </div>
             </div>
             <div class="border-t border-gray-100 pt-4">
-                <button onclick="viewReceipt('${receipt.receiptNo}')" 
+                <button onclick="viewReceipt('${receipt.receiptNo}')"
                         class="w-full px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-all duration-200 text-sm font-medium">
                     <i class="fas fa-eye mr-2"></i>View Receipt
                 </button>
-            </div>
-        `;
-        receiptsGrid.appendChild(receiptCard);
+            </div>`;
+        grid.appendChild(card);
     });
 }
 
-// Filter receipts
 function filterReceipts() {
-    // In a real app, this would filter receipts based on selected criteria
     showToast('Filtering receipts...', 'info');
-    // For demo, just show all receipts
     populateReceiptsGrid(receiptsData);
 }
 
-// Open collect payment modal
+// ============================================================================
+//  COLLECT PAYMENT MODAL
+// ============================================================================
 function openCollectPaymentModal(studentId = null) {
     const modal = document.getElementById('collectPaymentModalOverlay');
     modal.classList.add('show');
 
-    // Reset all sections
+    // Reset
     document.getElementById('installmentSelectionSection').classList.add('hidden');
     document.getElementById('selectedInstallmentDetails').classList.add('hidden');
     document.getElementById('paymentAmount').value = '';
-    // document.getElementById('paymentNotes').value = '';
     document.getElementById('transactionId').value = '';
-    document.getElementById('bankName').value = '';
+    document.getElementById('bankName').value       = '';
     document.getElementById('qrCodeSection').classList.add('hidden');
     document.getElementById('qrCodeContainer').innerHTML = '';
 
-    // Reset payment method to cash
     document.querySelector('input[name="paymentMethodModal"][value="cash"]').checked = true;
     togglePaymentMethodDetails('cash');
 
-    // Clear previous selections
-    selectedStudentForPayment = null;
-    selectedInstallmentForPayment = null;
+    selectedStudentForPayment       = null;
+    selectedInstallmentForPayment   = null;
     currentSelectedInstallmentIndex = -1;
     qrCodeInstance = null;
 
-    // If studentId is provided, pre-select that student
     if (studentId) {
         const student = studentsFeesData.find(s => s.id === studentId);
-        if (student) {
-            selectStudentForPayment(student);
-        }
+        if (student) selectStudentForPayment(student);
     }
 
     updatePaymentSummary();
 }
 
-// Close collect payment modal
 function closeCollectPaymentModal() {
-    const modal = document.getElementById('collectPaymentModalOverlay');
-    modal.classList.remove('show');
-    selectedStudentForPayment = null;
-    selectedInstallmentForPayment = null;
+    document.getElementById('collectPaymentModalOverlay').classList.remove('show');
+    selectedStudentForPayment       = null;
+    selectedInstallmentForPayment   = null;
     currentSelectedInstallmentIndex = -1;
     qrCodeInstance = null;
 
-    // Clear search results
     document.getElementById('studentSearchResults').classList.add('hidden');
     document.getElementById('selectedStudentInfo').classList.add('hidden');
     document.getElementById('studentSearchInput').value = '';
@@ -415,805 +500,514 @@ function closeCollectPaymentModal() {
     document.getElementById('qrCodeContainer').innerHTML = '';
 }
 
-// Search students for payment
+// ─── Student Search ───────────────────────────────────────────────────────────
 function searchStudents(query) {
     const resultsContainer = document.getElementById('studentSearchResults');
+    if (query.length < 2) { resultsContainer.classList.add('hidden'); return; }
 
-    if (query.length < 2) {
-        resultsContainer.classList.add('hidden');
-        return;
-    }
-
-    // Filter students based on query
-    const filteredStudents = studentsFeesData.filter(student =>
-        student.name.toLowerCase().includes(query.toLowerCase()) ||
-        student.id.toLowerCase().includes(query.toLowerCase()) ||
-        student.parent.toLowerCase().includes(query.toLowerCase())
+    const filtered = studentsFeesData.filter(s =>
+        s.name.toLowerCase().includes(query.toLowerCase()) ||
+        s.id.toLowerCase().includes(query.toLowerCase())
     );
 
-    if (filteredStudents.length === 0) {
+    if (filtered.length === 0) {
         resultsContainer.innerHTML = '<div class="p-3 text-center text-gray-500">No students found</div>';
         resultsContainer.classList.remove('hidden');
         return;
     }
 
-    // Build results HTML
-    let resultsHTML = '';
-    filteredStudents.forEach(student => {
-        resultsHTML += `
-            <div class="p-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer" 
-                 onclick="selectStudentForPayment(${JSON.stringify(student).replace(/"/g, '&quot;')})">
-                <div class="flex justify-between items-center">
-                    <div>
-                        <p class="font-medium text-gray-800">${student.name}</p>
-                        <p class="text-sm text-gray-600">${student.class}-${student.section} | ID: ${student.id}</p>
-                    </div>
-                    <div class="text-right">
-                        <p class="text-sm font-medium ${student.balance > 0 ? 'text-red-600' : 'text-green-600'}">
-                            Balance: ₹${student.balance.toLocaleString()}
-                        </p>
-                    </div>
+    resultsContainer.innerHTML = filtered.map(s => `
+        <div class="p-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+             onclick='selectStudentForPayment(${JSON.stringify(s).replace(/'/g, "&#39;")})'>
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="font-medium text-gray-800">${s.name}</p>
+                    <p class="text-sm text-gray-600">Class ${s.class}-${s.section} | ID: ${s.id}</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm font-medium ${s.balance > 0 ? 'text-red-600' : 'text-green-600'}">
+                        Balance: ₹${s.balance.toLocaleString('en-IN')}
+                    </p>
                 </div>
             </div>
-        `;
-    });
-
-    resultsContainer.innerHTML = resultsHTML;
+        </div>`).join('');
     resultsContainer.classList.remove('hidden');
 }
 
-// Select student for payment
 function selectStudentForPayment(student) {
-    selectedStudentForPayment = student;
-    selectedInstallmentForPayment = null;
+    selectedStudentForPayment       = student;
+    selectedInstallmentForPayment   = null;
     currentSelectedInstallmentIndex = -1;
 
-    // Update UI
     document.getElementById('studentSearchInput').value = student.name;
     document.getElementById('studentSearchResults').classList.add('hidden');
 
-    const selectedStudentInfo = document.getElementById('selectedStudentInfo');
-    selectedStudentInfo.classList.remove('hidden');
-    selectedStudentInfo.innerHTML = `
+    const info = document.getElementById('selectedStudentInfo');
+    info.classList.remove('hidden');
+    info.innerHTML = `
         <div class="flex justify-between items-center">
             <div>
                 <p class="font-medium text-gray-800">${student.name}</p>
-                <p class="text-sm text-gray-600">${student.class}-${student.section} | Parent: ${student.parent}</p>
+                <p class="text-sm text-gray-600">Class ${student.class}-${student.section}</p>
             </div>
             <div class="text-right">
-                <p class="text-sm">Total Fees: <span class="font-medium">₹${student.total.toLocaleString()}</span></p>
-                <p class="text-sm">Paid: <span class="font-medium text-green-600">₹${student.paid.toLocaleString()}</span></p>
-                <p class="text-sm">Balance: <span class="font-medium text-red-600">₹${student.balance.toLocaleString()}</span></p>
+                <p class="text-sm">Total: <span class="font-medium">₹${student.total.toLocaleString('en-IN')}</span></p>
+                <p class="text-sm">Paid: <span class="font-medium text-green-600">₹${student.paid.toLocaleString('en-IN')}</span></p>
+                <p class="text-sm">Balance: <span class="font-medium text-red-600">₹${student.balance.toLocaleString('en-IN')}</span></p>
             </div>
-        </div>
-    `;
+        </div>`;
 
-    // Show installment selection section
     showInstallmentOptions(student);
 }
 
-// Show installment options for selected student
+// ─── Installment Options ──────────────────────────────────────────────────────
 function showInstallmentOptions(student) {
-    const installmentSection = document.getElementById('installmentSelectionSection');
-    const optionsContainer = document.getElementById('installmentOptionsContainer');
-    
-    installmentSection.classList.remove('hidden');
-    optionsContainer.innerHTML = '';
-    
-    if (!student.installments || student.installments.length === 0) {
-        optionsContainer.innerHTML = `
-            <div class="text-center py-4 text-gray-500">
-                <i class="fas fa-calendar-times text-2xl mb-2"></i>
-                <p>No installments created for this student</p>
-            </div>
-        `;
+    const section   = document.getElementById('installmentSelectionSection');
+    const container = document.getElementById('installmentOptionsContainer');
+    section.classList.remove('hidden');
+    container.innerHTML = '';
+
+    const insts = student.installments || [];
+    if (insts.length === 0) {
+        container.innerHTML = `<div class="text-center py-4 text-gray-500">
+            <i class="fas fa-calendar-times text-2xl mb-2 block"></i>No installments for this student</div>`;
         return;
     }
-    
-    // Get current date
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    student.installments.forEach((installment, index) => {
-        const dueDate = new Date(installment.dueDate);
-        const isOverdue = dueDate < today;
-        const remainingAmount = installment.amount - (installment.paid || 0);
-        
-        // Determine if this installment is payable
-        let isPayable = false;
-        if (remainingAmount > 0 && installment.status !== 'paid') {
-            // Check if this is the first unpaid/partial installment
-            const payableIndex = findFirstPayableInstallmentIndex(student.installments);
-            isPayable = (index === payableIndex);
-        }
-        
-        const optionDiv = document.createElement('div');
-        optionDiv.className = `installment-option ${isPayable ? '' : 'disabled'}`;
-        if (index === currentSelectedInstallmentIndex) {
-            optionDiv.classList.add('selected');
-        }
-        
-        optionDiv.innerHTML = `
+
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    insts.forEach((inst, index) => {
+        const dueDate  = inst.dueDate ? new Date(inst.dueDate) : null;
+        const remaining = inst.amount - (inst.paid || 0);
+        const payableIdx = findFirstPayableInstallmentIndex(insts);
+        const isPayable  = index === payableIdx && remaining > 0 && inst.status !== 'paid';
+
+        const div = document.createElement('div');
+        div.className = `installment-option ${isPayable ? '' : 'disabled'}`;
+        if (index === currentSelectedInstallmentIndex) div.classList.add('selected');
+
+        div.innerHTML = `
             <div class="flex justify-between items-center">
                 <div>
                     <p class="font-medium text-gray-800">Installment ${index + 1}</p>
                     <div class="flex items-center space-x-2 mt-1">
-                        <span class="text-sm ${getInstallmentStatusColor(installment.status)}">
-                            ${installment.status.toUpperCase()}
-                        </span>
+                        <span class="text-sm ${getInstallmentStatusColor(inst.status)}">${inst.status.toUpperCase()}</span>
                         <span class="text-xs text-gray-500">•</span>
-                        <span class="text-sm text-gray-600">Due: ${formatDate(installment.dueDate)}</span>
+                        <span class="text-sm text-gray-600">Due: ${inst.dueDate ? formatDate(inst.dueDate) : 'N/A'}</span>
                     </div>
                 </div>
                 <div class="text-right">
-                    <p class="font-bold text-gray-800">₹${installment.amount.toLocaleString()}</p>
-                    ${remainingAmount > 0 ? `<p class="text-sm text-red-600">Remaining: ₹${remainingAmount.toLocaleString()}</p>` : ''}
+                    <p class="font-bold text-gray-800">₹${inst.amount.toLocaleString('en-IN')}</p>
+                    ${remaining > 0 ? `<p class="text-sm text-red-600">Remaining: ₹${remaining.toLocaleString('en-IN')}</p>` : ''}
                 </div>
-            </div>
-        `;
-        
-        if (isPayable) {
-            optionDiv.onclick = () => selectInstallmentForPayment(index);
-        }
-        
-        optionsContainer.appendChild(optionDiv);
+            </div>`;
+
+        if (isPayable) div.onclick = () => selectInstallmentForPayment(index);
+        container.appendChild(div);
     });
 }
 
-// New helper function
-function findFirstPayableInstallmentIndex(installments) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    for (let i = 0; i < installments.length; i++) {
-        const installment = installments[i];
-        const dueDate = new Date(installment.dueDate);
-        const remainingAmount = installment.amount - (installment.paid || 0);
-        
-        if (remainingAmount > 0 && installment.status !== 'paid') {
-            // If this installment is overdue, it's payable
-            if (dueDate < today) {
-                return i;
-            }
-            
-            // Check previous installments
-            let allPreviousPaid = true;
+function findFirstPayableInstallmentIndex(insts) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    for (let i = 0; i < insts.length; i++) {
+        const inst      = insts[i];
+        const remaining = inst.amount - (inst.paid || 0);
+        if (remaining > 0 && inst.status !== 'paid') {
+            const dueDate = inst.dueDate ? new Date(inst.dueDate) : null;
+            if (dueDate && dueDate < today) return i;
+
+            let allPrevClear = true;
             for (let j = 0; j < i; j++) {
-                const prevInstallment = installments[j];
-                const prevRemaining = prevInstallment.amount - (prevInstallment.paid || 0);
-                const prevDueDate = new Date(prevInstallment.dueDate);
-                
-                if (prevRemaining > 0 && prevDueDate < today) {
-                    allPreviousPaid = false;
-                    break;
-                }
+                const prev    = insts[j];
+                const prevRem = prev.amount - (prev.paid || 0);
+                const prevDue = prev.dueDate ? new Date(prev.dueDate) : null;
+                if (prevRem > 0 && prevDue && prevDue < today) { allPrevClear = false; break; }
             }
-            
-            if (allPreviousPaid) {
-                return i;
-            }
+            if (allPrevClear) return i;
         }
     }
-    
-    return -1; // No payable installment found
+    return -1;
 }
 
-// Select installment for payment
 function selectInstallmentForPayment(index) {
-    if (!selectedStudentForPayment || !selectedStudentForPayment.installments) return;
-    
+    if (!selectedStudentForPayment?.installments) return;
     currentSelectedInstallmentIndex = index;
-    selectedInstallmentForPayment = selectedStudentForPayment.installments[index];
-    
-    // Update UI to show selected installment
-    document.querySelectorAll('.installment-option').forEach((option, i) => {
-        option.classList.remove('selected');
-        if (i === index) {
-            option.classList.add('selected');
-        }
+    selectedInstallmentForPayment   = selectedStudentForPayment.installments[index];
+
+    document.querySelectorAll('.installment-option').forEach((opt, i) => {
+        opt.classList.toggle('selected', i === index);
     });
-    
-    // Show installment details
+
     showInstallmentDetails(selectedInstallmentForPayment, index);
 }
 
-// Show installment details
-function showInstallmentDetails(installment, index) {
+function showInstallmentDetails(inst, index) {
     const detailsSection = document.getElementById('selectedInstallmentDetails');
     const paymentSection = document.getElementById('installmentPaymentSection');
-    
-    // Update display
+
     document.getElementById('installmentNumberDisplay').textContent = `Installment ${index + 1}`;
-    document.getElementById('installmentDueDateDisplay').textContent = formatDate(installment.dueDate);
-    document.getElementById('installmentAmountDisplay').textContent = `₹${installment.amount.toLocaleString()}`;
-    
-    // Calculate remaining amount
-    const remainingAmount = installment.amount - (installment.paid || 0);
-    
-    // Get current date
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dueDate = new Date(installment.dueDate);
-    
-    // Determine installment status
+    document.getElementById('installmentDueDateDisplay').textContent = inst.dueDate ? formatDate(inst.dueDate) : 'N/A';
+    document.getElementById('installmentAmountDisplay').textContent  = `₹${inst.amount.toLocaleString('en-IN')}`;
+
+    const remaining = inst.amount - (inst.paid || 0);
+    const today     = new Date(); today.setHours(0,0,0,0);
+    const dueDate   = inst.dueDate ? new Date(inst.dueDate) : null;
+
     let paymentHTML = '';
-    
-    if (installment.status === 'paid') {
-        paymentHTML = `
-            <div class="bg-green-50 border border-green-200 rounded-lg p-4">
-                <div class="flex items-center">
-                    <i class="fas fa-check-circle text-green-500 text-xl mr-3"></i>
-                    <div>
-                        <p class="font-medium text-green-800">This installment is fully paid</p>
-                        <p class="text-sm text-green-600">Paid: ₹${installment.paid.toLocaleString()}</p>
-                    </div>
+    if (inst.status === 'paid') {
+        paymentHTML = `<div class="bg-green-50 border border-green-200 rounded-lg p-4">
+            <div class="flex items-center">
+                <i class="fas fa-check-circle text-green-500 text-xl mr-3"></i>
+                <div>
+                    <p class="font-medium text-green-800">This installment is fully paid</p>
+                    <p class="text-sm text-green-600">Paid: ₹${inst.amount.toLocaleString('en-IN')}</p>
                 </div>
-            </div>
-        `;
+            </div></div>`;
         document.getElementById('paymentAmount').value = '';
-    } else if (installment.status === 'partial') {
-        paymentHTML = `
-            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+
+    } else if (inst.status === 'partial') {
+        paymentHTML = `<div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="font-medium text-yellow-800">Partially Paid</p>
+                    <p class="text-sm text-yellow-600">Paid: ₹${(inst.paid||0).toLocaleString('en-IN')} | Remaining: ₹${remaining.toLocaleString('en-IN')}</p>
+                </div>
+                <button onclick="openCustomAmountOverlay(${index})"
+                        class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
+                    Pay Now
+                </button>
+            </div></div>`;
+        document.getElementById('paymentAmount').value = remaining;
+
+    } else if (remaining > 0) {
+        const isPayable = checkIfInstallmentIsPayable(index);
+        if (isPayable) {
+            const label = (dueDate && dueDate < today) ? 'Overdue' : 'Due';
+            paymentHTML = `<div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div class="flex justify-between items-center">
                     <div>
-                        <p class="font-medium text-yellow-800">Partially Paid</p>
-                        <p class="text-sm text-yellow-600">Paid: ₹${installment.paid.toLocaleString()} | Remaining: ₹${remainingAmount.toLocaleString()}</p>
+                        <p class="font-medium text-blue-800">${label}</p>
+                        <p class="text-sm text-blue-600">Amount Due: ₹${remaining.toLocaleString('en-IN')}</p>
                     </div>
-                    <button onclick="openCustomAmountOverlay(${index})" 
+                    <button onclick="openCustomAmountOverlay(${index})"
                             class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
                         Pay Now
                     </button>
-                </div>
-            </div>
-        `;
-        document.getElementById('paymentAmount').value = remainingAmount;
-    } else if (remainingAmount > 0) {
-        // Check if this is the payable installment
-        const isPayable = checkIfInstallmentIsPayable(index);
-        
-        if (isPayable) {
-            paymentHTML = `
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <p class="font-medium text-blue-800">${dueDate < today ? 'Overdue' : 'Due'}</p>
-                            <p class="text-sm text-blue-600">Amount Due: ₹${remainingAmount.toLocaleString()}</p>
-                        </div>
-                        <button onclick="openCustomAmountOverlay(${index})" 
-                                class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
-                            Pay Now
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('paymentAmount').value = remainingAmount;
+                </div></div>`;
+            document.getElementById('paymentAmount').value = remaining;
         } else {
-            paymentHTML = `
-                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <p class="font-medium text-gray-800">Not Payable Yet</p>
-                            <p class="text-sm text-gray-600">Complete previous installments first</p>
-                        </div>
-                        <button class="px-4 py-2 bg-gray-400 text-white rounded-lg cursor-not-allowed" disabled>
-                            Pay Now
-                        </button>
+            paymentHTML = `<div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="font-medium text-gray-800">Not Payable Yet</p>
+                        <p class="text-sm text-gray-600">Complete previous installments first</p>
                     </div>
-                </div>
-            `;
+                    <button class="px-4 py-2 bg-gray-400 text-white rounded-lg cursor-not-allowed" disabled>Pay Now</button>
+                </div></div>`;
             document.getElementById('paymentAmount').value = '';
         }
     }
-    
+
     paymentSection.innerHTML = paymentHTML;
     detailsSection.classList.remove('hidden');
-    
-    // Update payment summary
     updatePaymentSummary();
-    
-    // Update QR code if online payment is selected
-    const paymentMethod = document.querySelector('input[name="paymentMethodModal"]:checked').value;
-    if (paymentMethod === 'online' && document.getElementById('paymentAmount').value) {
+
+    const method = document.querySelector('input[name="paymentMethodModal"]:checked').value;
+    if (method === 'online' && document.getElementById('paymentAmount').value) {
         generateQRCodeForPayment();
     }
 }
 
-// FIXED VERSION:
 function checkIfInstallmentIsPayable(index) {
-    if (!selectedStudentForPayment || !selectedStudentForPayment.installments) return false;
-    
-    const installment = selectedStudentForPayment.installments[index];
-    const remainingAmount = installment.amount - (installment.paid || 0);
-    
-    // If already paid or no remaining amount, not payable
-    if (installment.status === 'paid' || remainingAmount <= 0) {
-        return false;
-    }
-    
-    // Get current date for overdue check
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dueDate = new Date(installment.dueDate);
-    
-    // Check all previous installments
+    if (!selectedStudentForPayment?.installments) return false;
+    const inst      = selectedStudentForPayment.installments[index];
+    const remaining = inst.amount - (inst.paid || 0);
+    if (inst.status === 'paid' || remaining <= 0) return false;
+
+    const today = new Date(); today.setHours(0,0,0,0);
     for (let i = 0; i < index; i++) {
-        const prevInstallment = selectedStudentForPayment.installments[i];
-        const prevRemaining = prevInstallment.amount - (prevInstallment.paid || 0);
-        
-        // If previous installment is overdue and has remaining amount
-        const prevDueDate = new Date(prevInstallment.dueDate);
-        if (prevRemaining > 0 && prevDueDate < today) {
-            // Previous overdue installment exists
-            return false;
-        }
-        
-        // If previous installment is not paid/partial and due date has passed
-        if (prevRemaining > 0 && prevDueDate < today && prevInstallment.status !== 'paid') {
-            return false;
-        }
+        const prev    = selectedStudentForPayment.installments[i];
+        const prevRem = prev.amount - (prev.paid || 0);
+        const prevDue = prev.dueDate ? new Date(prev.dueDate) : null;
+        if (prevRem > 0 && prevDue && prevDue < today) return false;
     }
-    
-    // This installment is payable if:
-    // 1. It has remaining amount
-    // 2. Either it's due date has passed OR no overdue previous installments
     return true;
 }
 
-// Update remaining amount display
-function updateRemainingAmountDisplay() {
-    if (!customAmountInstallment) return;
-    
-    const customAmount = parseInt(document.getElementById('customPaymentAmount').value) || 0;
-    const remainingAmount = customAmountInstallment.amount - (customAmountInstallment.paid || 0);
-    const newRemaining = remainingAmount - customAmount;
-    
-    document.getElementById('remainingAmountDisplay').textContent = newRemaining.toLocaleString();
-}
-
-// Open custom amount overlay
+// ─── Custom Amount Overlay ────────────────────────────────────────────────────
 function openCustomAmountOverlay(index) {
-    if (!selectedStudentForPayment || !selectedStudentForPayment.installments) return;
-    
-    const installment = selectedStudentForPayment.installments[index];
-    const remainingAmount = installment.amount - (installment.paid || 0);
-    
-    customAmountInstallment = installment;
-    
-    // Update display
-    document.getElementById('installmentFullAmount').textContent = remainingAmount.toLocaleString();
-    document.getElementById('customPaymentAmount').value = remainingAmount;
-    document.getElementById('customPaymentAmount').max = remainingAmount;
-    document.getElementById('customPaymentAmount').min = 1;
-    
-    // Update remaining amount display
+    if (!selectedStudentForPayment?.installments) return;
+    const inst      = selectedStudentForPayment.installments[index];
+    const remaining = inst.amount - (inst.paid || 0);
+    customAmountInstallment = inst;
+
+    document.getElementById('installmentFullAmount').textContent = remaining.toLocaleString('en-IN');
+    document.getElementById('customPaymentAmount').value = remaining;
+    document.getElementById('customPaymentAmount').max   = remaining;
+    document.getElementById('customPaymentAmount').min   = 1;
     updateRemainingAmountDisplay();
-    
-    // Show overlay
     document.getElementById('customAmountOverlay').classList.add('show');
-    
-    // Focus on input
-    setTimeout(() => {
-        document.getElementById('customPaymentAmount').focus();
-    }, 100);
+    setTimeout(() => document.getElementById('customPaymentAmount').focus(), 100);
 }
 
-// Close custom amount overlay
 function closeCustomAmountOverlay() {
     document.getElementById('customAmountOverlay').classList.remove('show');
     customAmountInstallment = null;
 }
 
-// Submit custom amount
 function submitCustomAmount() {
     const customAmount = parseInt(document.getElementById('customPaymentAmount').value);
-    
     if (!customAmount || customAmount <= 0) {
         showToast('Please enter a valid amount', 'error');
         return;
     }
-    
-    const remainingAmount = customAmountInstallment.amount - (customAmountInstallment.paid || 0);
-    
-    if (customAmount > remainingAmount) {
-        showToast(`Amount cannot exceed remaining balance of ₹${remainingAmount.toLocaleString()}`, 'error');
+    const remaining = customAmountInstallment.amount - (customAmountInstallment.paid || 0);
+    if (customAmount > remaining) {
+        showToast(`Amount cannot exceed ₹${remaining.toLocaleString('en-IN')}`, 'error');
         return;
     }
-    
-    // Update payment amount in main modal
     document.getElementById('paymentAmount').value = customAmount;
-    
-    // Close overlay
     closeCustomAmountOverlay();
-    
-    // Update summary and QR code
     updatePaymentSummary();
-    
-    const paymentMethod = document.querySelector('input[name="paymentMethodModal"]:checked').value;
-    if (paymentMethod === 'online') {
-        generateQRCodeForPayment();
-    }
-    
-    showToast(`Payment amount set to ₹${customAmount.toLocaleString()}`, 'success');
+    const method = document.querySelector('input[name="paymentMethodModal"]:checked').value;
+    if (method === 'online') generateQRCodeForPayment();
+    showToast(`Payment amount set to ₹${customAmount.toLocaleString('en-IN')}`, 'success');
 }
 
-// Toggle payment method details
+function updateRemainingAmountDisplay() {
+    if (!customAmountInstallment) return;
+    const custom    = parseInt(document.getElementById('customPaymentAmount').value) || 0;
+    const remaining = customAmountInstallment.amount - (customAmountInstallment.paid || 0);
+    document.getElementById('remainingAmountDisplay').textContent = (remaining - custom).toLocaleString('en-IN');
+}
+
+// ─── Payment Method ───────────────────────────────────────────────────────────
 function togglePaymentMethodDetails(method) {
-    const qrCodeSection = document.getElementById('qrCodeSection');
-    const transactionDetails = document.getElementById('transactionDetails');
-    const bankDetails = document.getElementById('bankDetails');
-    
-    // Hide all detail sections first
-    transactionDetails.classList.add('hidden');
-    qrCodeSection.classList.add('hidden');
-    bankDetails.classList.add('hidden');
-    
-    // Show relevant sections based on method
+    document.getElementById('transactionDetails').classList.add('hidden');
+    document.getElementById('qrCodeSection').classList.add('hidden');
+    document.getElementById('bankDetails').classList.add('hidden');
+
     if (method === 'online') {
-        transactionDetails.classList.remove('hidden');
-        qrCodeSection.classList.remove('hidden');
-        bankDetails.classList.remove('hidden');
-        
-        // Generate QR code with current amount
-        const paymentAmount = document.getElementById('paymentAmount').value;
-        if (paymentAmount) {
-            generateQRCodeForPayment();
-        }
+        document.getElementById('transactionDetails').classList.remove('hidden');
+        document.getElementById('qrCodeSection').classList.remove('hidden');
+        document.getElementById('bankDetails').classList.remove('hidden');
+        const amt = document.getElementById('paymentAmount').value;
+        if (amt) generateQRCodeForPayment();
     }
-    
     updatePaymentSummary();
 }
 
-// Generate QR code for online payment - USING QRCode.js
+// ─── QR Code ──────────────────────────────────────────────────────────────────
 function generateQRCodeForPayment() {
-    const paymentAmount = document.getElementById('paymentAmount').value || 0;
-    const studentName = selectedStudentForPayment ? selectedStudentForPayment.name : 'School Fees';
-    const studentId = selectedStudentForPayment ? selectedStudentForPayment.id : '';
-    
-    // Update QR amount display
-    document.getElementById('qrAmountDisplay').textContent = parseInt(paymentAmount).toLocaleString();
-    
-    // Create UPI payment string
-    const upiId = 'school.fees@upi';
-    const paymentNote = `Fees for ${studentName} (${studentId})`;
-    
-    // Format UPI payment URL (correct format)
-    const upiUrl = `upi://pay?pa=${upiId}&pn=Kunash%20School&am=${paymentAmount}&tn=${encodeURIComponent(paymentNote)}&cu=INR`;
-    
-    // Generate QR code
-    const qrCodeContainer = document.getElementById('qrCodeContainer');
-    qrCodeContainer.innerHTML = '';
-    
+    const amt         = document.getElementById('paymentAmount').value || 0;
+    const studentName = selectedStudentForPayment?.name || 'School Fees';
+    const studentId   = selectedStudentForPayment?.id || '';
+
+    document.getElementById('qrAmountDisplay').textContent = parseInt(amt).toLocaleString('en-IN');
+
+    const upiId  = 'school.fees@upi';
+    const note   = `Fees for ${studentName} (${studentId})`;
+    const upiUrl = `upi://pay?pa=${upiId}&pn=Kunash%20School&am=${amt}&tn=${encodeURIComponent(note)}&cu=INR`;
+
+    const container = document.getElementById('qrCodeContainer');
+    container.innerHTML = '';
+
     try {
-        // Check if QRCode library is available
         if (typeof QRCode !== 'undefined') {
-            // Clear previous QR code
-            qrCodeContainer.innerHTML = '';
-            
-            // Create new QR code
-            qrCodeInstance = new QRCode(qrCodeContainer, {
-                text: upiUrl,
-                width: 200,
-                height: 200,
-                colorDark: "#000000",
-                colorLight: "#ffffff",
+            qrCodeInstance = new QRCode(container, {
+                text: upiUrl, width: 200, height: 200,
+                colorDark: '#000000', colorLight: '#ffffff',
                 correctLevel: QRCode.CorrectLevel.L
             });
-            
-            // Add some styling
-            const qrImage = qrCodeContainer.querySelector('img');
-            if (qrImage) {
-                qrImage.classList.add('mx-auto', 'block');
-            }
-            
-            // Add canvas styling if using canvas
-            const qrCanvas = qrCodeContainer.querySelector('canvas');
-            if (qrCanvas) {
-                qrCanvas.classList.add('mx-auto', 'block');
-            }
+            const img = container.querySelector('img');
+            if (img) img.classList.add('mx-auto', 'block');
+            const canvas = container.querySelector('canvas');
+            if (canvas) canvas.classList.add('mx-auto', 'block');
         } else {
-            console.error('QRCode library not loaded');
             generateSimpleQRCode();
         }
-    } catch (error) {
-        console.error('QR Code generation error:', error);
+    } catch (err) {
+        console.error('QR error:', err);
         generateSimpleQRCode();
     }
 }
 
-// Alternative simpler QR code generation (Fallback)
 function generateSimpleQRCode() {
-    const paymentAmount = document.getElementById('paymentAmount').value || 0;
-    const qrCodeContainer = document.getElementById('qrCodeContainer');
-    
-    qrCodeContainer.innerHTML = '';
-    
-    // Create a simple QR code representation
-    const canvas = document.createElement('canvas');
-    canvas.width = 200;
-    canvas.height = 200;
-    const ctx = canvas.getContext('2d');
-    
-    // Clear canvas
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 200, 200);
-    
-    // Draw QR code pattern (simple squares)
-    ctx.fillStyle = '#000000';
-    
-    // Draw position markers (three squares in corners)
-    // Top-left
-    ctx.fillRect(20, 20, 40, 40);
-    ctx.fillRect(20, 20, 40, 8);
-    ctx.fillRect(20, 20, 8, 40);
-    ctx.fillRect(52, 20, 8, 40);
-    ctx.fillRect(20, 52, 40, 8);
-    
-    // Top-right
-    ctx.fillRect(140, 20, 40, 40);
-    ctx.fillRect(140, 20, 40, 8);
-    ctx.fillRect(140, 20, 8, 40);
-    ctx.fillRect(172, 20, 8, 40);
-    ctx.fillRect(140, 52, 40, 8);
-    
-    // Bottom-left
-    ctx.fillRect(20, 140, 40, 40);
-    ctx.fillRect(20, 140, 40, 8);
-    ctx.fillRect(20, 140, 8, 40);
-    ctx.fillRect(52, 140, 8, 40);
-    ctx.fillRect(20, 172, 40, 8);
-    
-    // Draw some data squares
-    const squares = [
-        [70, 30], [90, 30], [110, 30],
-        [70, 50], [110, 50],
-        [70, 70], [90, 70], [110, 70],
-        [30, 90], [50, 90], [70, 90],
-        [110, 90], [130, 90],
-        [50, 110], [70, 110],
-        [110, 110], [130, 110],
-        [30, 130], [50, 130], [70, 130],
-        [90, 90], [90, 110],
-        [130, 130], [150, 130],
-        [150, 150], [170, 150]
-    ];
-    
-    squares.forEach(([x, y]) => {
-        ctx.fillRect(x, y, 10, 10);
+    const amt       = document.getElementById('paymentAmount').value || 0;
+    const container = document.getElementById('qrCodeContainer');
+    container.innerHTML = '';
+    const canvas    = document.createElement('canvas');
+    canvas.width    = 200; canvas.height = 200;
+    const ctx       = canvas.getContext('2d');
+    ctx.fillStyle   = '#ffffff'; ctx.fillRect(0, 0, 200, 200);
+    ctx.fillStyle   = '#000000';
+    [[20,20],[140,20],[20,140]].forEach(([x,y]) => {
+        ctx.fillRect(x,y,40,40);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x+8,y+8,24,24);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x+14,y+14,12,12);
     });
-    
-    // Add amount text
-    ctx.fillStyle = '#000000';
-    ctx.font = '16px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(`₹${paymentAmount}`, 100, 190);
-    
-    qrCodeContainer.appendChild(canvas);
-    
-    // Add note
+    ctx.font = '14px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(`₹${amt}`, 100, 190);
+    container.appendChild(canvas);
     const note = document.createElement('p');
     note.className = 'text-xs text-gray-600 mt-2 text-center';
     note.textContent = 'Scan with any UPI app';
-    qrCodeContainer.appendChild(note);
+    container.appendChild(note);
 }
 
-// Update payment summary
+// ─── Payment Summary ──────────────────────────────────────────────────────────
 function updatePaymentSummary() {
-    const studentName = selectedStudentForPayment ? selectedStudentForPayment.name : 'Not selected';
+    const studentName   = selectedStudentForPayment?.name || 'Not selected';
     const paymentAmount = document.getElementById('paymentAmount').value || 0;
-    const paymentMethod = document.querySelector('input[name="paymentMethodModal"]:checked').value;
-    
-    // Format payment method for display
-    let methodDisplay = 'Cash';
-    if (paymentMethod === 'online') methodDisplay = 'Online Transfer';
-    
-    // Format installment info
-    let installmentDisplay = 'Not selected';
-    if (selectedInstallmentForPayment && currentSelectedInstallmentIndex >= 0) {
-        installmentDisplay = `Installment ${currentSelectedInstallmentIndex + 1}`;
-    }
-    
-    // Update summary
-    document.getElementById('summaryStudentName').textContent = studentName;
-    document.getElementById('summaryInstallment').textContent = installmentDisplay;
-    document.getElementById('summaryPaymentAmount').textContent = '₹' + parseInt(paymentAmount).toLocaleString();
+    const method        = document.querySelector('input[name="paymentMethodModal"]:checked').value;
+    const methodDisplay = method === 'online' ? 'Online Transfer' : 'Cash';
+    const instDisplay   = (selectedInstallmentForPayment && currentSelectedInstallmentIndex >= 0)
+        ? `Installment ${currentSelectedInstallmentIndex + 1}` : 'Not selected';
+
+    document.getElementById('summaryStudentName').textContent   = studentName;
+    document.getElementById('summaryInstallment').textContent   = instDisplay;
+    document.getElementById('summaryPaymentAmount').textContent = '₹' + parseInt(paymentAmount).toLocaleString('en-IN');
     document.getElementById('summaryPaymentMethod').textContent = methodDisplay;
-    document.getElementById('summaryTotalAmount').textContent = '₹' + parseInt(paymentAmount).toLocaleString();
+    document.getElementById('summaryTotalAmount').textContent   = '₹' + parseInt(paymentAmount).toLocaleString('en-IN');
 }
 
-// Process payment
-function processPayment() {
-    // Validate form
+// ============================================================================
+//  PROCESS PAYMENT  →  real backend call
+// ============================================================================
+async function processPayment() {
+    // ── Validate ──
     if (!selectedStudentForPayment) {
-        showToast('Please select a student', 'error');
-        return;
+        showToast('Please select a student', 'error'); return;
     }
-
     if (!selectedInstallmentForPayment || currentSelectedInstallmentIndex < 0) {
-        showToast('Please select an installment', 'error');
-        return;
+        showToast('Please select an installment', 'error'); return;
     }
 
     const paymentAmount = parseFloat(document.getElementById('paymentAmount').value);
     if (!paymentAmount || paymentAmount <= 0) {
-        showToast('Please enter a valid payment amount', 'error');
-        return;
+        showToast('Please enter a valid payment amount', 'error'); return;
     }
 
-    const remainingAmount = selectedInstallmentForPayment.amount - (selectedInstallmentForPayment.paid || 0);
-    if (paymentAmount > remainingAmount) {
-        showToast('Payment amount cannot exceed installment remaining amount', 'error');
-        return;
+    const remaining = selectedInstallmentForPayment.amount - (selectedInstallmentForPayment.paid || 0);
+    if (paymentAmount > remaining) {
+        showToast('Amount cannot exceed installment remaining: ₹' + remaining.toLocaleString('en-IN'), 'error'); return;
     }
 
-    const paymentMethod = document.querySelector('input[name="paymentMethodModal"]:checked').value;
+    const method      = document.querySelector('input[name="paymentMethodModal"]:checked').value;
     const paymentDate = document.getElementById('paymentDate').value;
-    // const notes = document.getElementById('paymentNotes').value;
+    let   transId     = '';
+    let   bankName    = document.getElementById('bankName').value || '';
 
-    // Get additional details based on payment method
-    let transactionId = '', bankName = '';
-
-    if (paymentMethod === 'online') {
-        transactionId = document.getElementById('transactionId').value;
-        bankName = document.getElementById('bankName').value;
-        if (!transactionId) {
-            showToast('Please enter transaction ID for online payment', 'error');
-            return;
+    if (method === 'online') {
+        transId = document.getElementById('transactionId').value.trim();
+        if (!transId) {
+            showToast('Please enter the Transaction ID for online payment', 'error'); return;
         }
-    } else {
-        bankName = document.getElementById('bankName').value || 'Not specified';
+        if (transId.length < 6) {
+            showToast('Transaction ID must be at least 6 characters', 'error'); return;
+        }
     }
 
-    // Generate receipt number
-    const receiptNo = 'F' + new Date().getFullYear() + '000' + (receiptsData.length + 1);
-
-    // Create receipt object
-    const receipt = {
-        receiptNo: receiptNo,
-        studentName: selectedStudentForPayment.name,
-        studentId: selectedStudentForPayment.id,
-        class: selectedStudentForPayment.class + '-' + selectedStudentForPayment.section,
-        amount: paymentAmount,
-        date: new Date(paymentDate).toLocaleDateString('en-IN', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric'
-        }),
-        method: paymentMethod.charAt(0).toUpperCase() + paymentMethod.slice(1),
-        chequeNo: '',
-        bankName: bankName,
-        transactionId: transactionId,
-        // notes: notes,
-        installmentNumber: currentSelectedInstallmentIndex + 1
-    };
-
-    // In a real app, you would send this to the server
-    console.log('Processing payment:', receipt);
-
-    // Simulate API call
     showLoading(true);
 
-    setTimeout(() => {
-    // Update installment payment
-    const studentIndex = studentsFeesData.findIndex(s => s.id === selectedStudentForPayment.id);
-    if (studentIndex !== -1) {
-        const student = studentsFeesData[studentIndex];
-        const installment = student.installments[currentSelectedInstallmentIndex];
-        
-        // Update installment paid amount
-        installment.paid = (installment.paid || 0) + paymentAmount;
-        
-        // Update installment status
-        if (installment.paid >= installment.amount) {
-            installment.status = 'paid';
-        } else if (installment.paid > 0) {
-            installment.status = 'partial';
+    try {
+        const student = selectedStudentForPayment;
+        const feesId  = student.feesId;
+        const instId  = selectedInstallmentForPayment.installmentId;
+
+        if (!feesId) throw new Error('Fee record ID not found. Please refresh and try again.');
+
+        // ── 1. Pay installment via backend ──
+        const params = new URLSearchParams({
+            paymentMode:      method === 'online' ? 'ONLINE' : 'CASH',
+            transactionRef:   transId || '',
+            amount:           paymentAmount
+        });
+
+        const payRes = await fetch(
+            `${FM_BASE}/api/fees/${feesId}/pay-installment/${instId}?${params}`,
+            { method: 'POST', headers: fmAuthHeaders() }
+        );
+
+        if (!payRes.ok) {
+            const errText = await payRes.text();
+            throw new Error(errText || 'Payment failed on server');
         }
-        
-        // Update student totals correctly
-        student.paid = student.installments.reduce((sum, inst) => sum + (inst.paid || 0), 0);
-        student.total = student.installments.reduce((sum, inst) => sum + inst.amount, 0);
-        student.balance = Math.max(0, student.total - student.paid);
-        
-        // Update student status
-        updateStudentStatusFromInstallments(student);
-    }
 
-        // Add to receipts data
-        receiptsData.unshift(receipt);
+        const updatedFees = await payRes.json();
 
-        // Update UI
-        populateFeesTable(studentsFeesData);
-        populateReceiptsGrid(receiptsData);
-        updateFeesStats();
+        // ── 2. Create transaction record ──
+        const txPayload = {
+            studentId:     student.stdId,
+            installmentId: instId,
+            transactionId: transId || ('CASH-' + Date.now()),
+            amountPaid:    paymentAmount,
+            paymentDate:   paymentDate,
+            paymentMode:   method === 'online' ? 'ONLINE' : 'CASH',
+            cashierName:   'Admin',
+            status:        'COMPLETED',
+            remarks:       `Installment ${currentSelectedInstallmentIndex + 1} payment`
+        };
 
-        // Show success message
-        showToast(`Payment of ₹${paymentAmount.toLocaleString()} collected successfully! Receipt: ${receiptNo}`, 'success');
+        let txResponse = null;
+        try {
+            const txRes = await fetch(`${FM_BASE}/api/transaction/create-transaction`, {
+                method:  'POST',
+                headers: fmAuthHeaders(true),
+                body:    JSON.stringify(txPayload)
+            });
+            if (txRes.ok) txResponse = await txRes.json();
+        } catch (txErr) {
+            console.warn('Transaction record creation failed (non-critical):', txErr.message);
+        }
 
-        // Close modal
+        // ── 3. Add receipt to local list ──
+        const receiptNo = txResponse ? 'TXN-' + txResponse.transId : 'RCP-' + Date.now();
+        const newReceipt = {
+            receiptNo,
+            studentName:        student.name,
+            studentId:          student.id,
+            class:              student.class + '-' + student.section,
+            amount:             paymentAmount,
+            date:               new Date(paymentDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }),
+            method:             method === 'online' ? 'Online' : 'Cash',
+            bankName,
+            transactionId:      transId,
+            installmentNumber:  currentSelectedInstallmentIndex + 1
+        };
+        receiptsData.unshift(newReceipt);
+
+        // ── 4. Reload all fees data from backend ──
+        await loadFeesData();
+
+        showToast(
+            `✅ Payment of ₹${paymentAmount.toLocaleString('en-IN')} collected successfully! Receipt: ${receiptNo}`,
+            'success'
+        );
+
         closeCollectPaymentModal();
-        showLoading(false);
 
         // Show receipt
-        viewReceipt(receiptNo);
+        setTimeout(() => viewReceipt(receiptNo), 500);
 
-    }, 1500);
-}
-
-// FIXED VERSION:
-function updateStudentStatusFromInstallments(student) {
-    if (!student.installments || student.installments.length === 0) {
-        student.status = 'Unpaid';
-        student.total = 0;
-        student.paid = 0;
-        student.balance = 0;
-        return;
-    }
-    
-    let totalPaid = 0;
-    let totalAmount = 0;
-    let allPaid = true;
-    let anyPartial = false;
-    let anyOverdue = false;
-    
-    // Get current date for overdue check
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    student.installments.forEach(installment => {
-        totalAmount += installment.amount;
-        const paidAmount = installment.paid || 0;
-        totalPaid += paidAmount;
-        
-        const dueDate = new Date(installment.dueDate);
-        const remainingAmount = installment.amount - paidAmount;
-        
-        // Update installment status based on payment and due date
-        if (paidAmount >= installment.amount) {
-            installment.status = 'paid';
-        } else if (paidAmount > 0) {
-            installment.status = 'partial';
-            anyPartial = true;
-        } else {
-            installment.status = 'unpaid';
-        }
-        
-        // Check if overdue
-        if (remainingAmount > 0 && dueDate < today) {
-            anyOverdue = true;
-        }
-        
-        // Check if all installments are paid
-        if (paidAmount < installment.amount) {
-            allPaid = false;
-        }
-    });
-    
-    // Update student totals
-    student.total = totalAmount;
-    student.paid = totalPaid;
-    student.balance = Math.max(0, totalAmount - totalPaid); // Ensure non-negative balance
-    
-    // Determine overall student status
-    if (allPaid) {
-        student.status = 'Paid';
-    } else if (student.balance > 0 && anyOverdue) {
-        student.status = 'Overdue';
-    } else if (anyPartial || totalPaid > 0) {
-        student.status = 'Partial Paid';
-    } else {
-        student.status = 'Unpaid';
+    } catch (err) {
+        console.error('processPayment error:', err);
+        showToast('❌ Payment failed: ' + err.message, 'error');
+    } finally {
+        showLoading(false);
     }
 }
 
-// View receipt
+// ============================================================================
+//  VIEW RECEIPT
+// ============================================================================
 function viewReceipt(receiptNo) {
     const receipt = receiptsData.find(r => r.receiptNo === receiptNo);
-    if (!receipt) {
-        showToast('Receipt not found', 'error');
-        return;
-    }
+    if (!receipt) { showToast('Receipt not found', 'error'); return; }
 
-    const modal = document.getElementById('viewReceiptModalOverlay');
+    const modal        = document.getElementById('viewReceiptModalOverlay');
     const modalContent = modal.querySelector('.modal-content');
 
     modalContent.innerHTML = `
@@ -1222,7 +1016,6 @@ function viewReceipt(receiptNo) {
                 <h2 class="text-2xl font-bold text-gray-800 mb-2">Fee Payment Receipt</h2>
                 <p class="text-gray-600">Official Receipt</p>
             </div>
-            
             <div class="border-2 border-gray-300 rounded-xl p-8 mb-6">
                 <div class="flex justify-between items-start mb-8">
                     <div>
@@ -1237,7 +1030,6 @@ function viewReceipt(receiptNo) {
                         ${receipt.installmentNumber ? `<p class="text-gray-600">Installment: ${receipt.installmentNumber}</p>` : ''}
                     </div>
                 </div>
-                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
                     <div>
                         <h4 class="font-semibold text-gray-700 mb-2">Student Details</h4>
@@ -1248,30 +1040,21 @@ function viewReceipt(receiptNo) {
                     <div>
                         <h4 class="font-semibold text-gray-700 mb-2">Payment Details</h4>
                         <p class="text-gray-800"><strong>Payment Method:</strong> ${receipt.method}</p>
-                        ${receipt.chequeNo ? `<p class="text-gray-800"><strong>Cheque No:</strong> ${receipt.chequeNo}</p>` : ''}
                         ${receipt.bankName ? `<p class="text-gray-800"><strong>Bank:</strong> ${receipt.bankName}</p>` : ''}
                         ${receipt.transactionId ? `<p class="text-gray-800"><strong>Transaction ID:</strong> ${receipt.transactionId}</p>` : ''}
                     </div>
                 </div>
-                
                 <div class="border-t border-b border-gray-300 py-4 mb-6">
                     <div class="flex justify-between items-center">
-                        <div>
-                            <p class="text-gray-700">Amount Received</p>
-                        </div>
-                        <div>
-                            <p class="text-3xl font-bold text-green-600">₹${receipt.amount.toLocaleString()}</p>
-                        </div>
+                        <p class="text-gray-700 text-lg">Amount Received</p>
+                        <p class="text-3xl font-bold text-green-600">₹${Number(receipt.amount).toLocaleString('en-IN')}</p>
                     </div>
                 </div>
-                
                 <div class="mb-8">
                     <h4 class="font-semibold text-gray-700 mb-2">Payment Description</h4>
-                    <p class="text-gray-800">Tuition fee payment for the academic year 2024-2025</p>
-                    ${receipt.installmentNumber ? `<p class="text-gray-800"><strong>Installment:</strong> ${receipt.installmentNumber}</p>` : ''}
-                     : ''}
+                    <p class="text-gray-800">Tuition fee payment for academic year</p>
+                    ${receipt.installmentNumber ? `<p class="text-gray-800 mt-1"><strong>Installment:</strong> ${receipt.installmentNumber}</p>` : ''}
                 </div>
-                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10 pt-8 border-t border-gray-300">
                     <div>
                         <p class="text-gray-700 mb-1">Authorized Signature</p>
@@ -1285,166 +1068,182 @@ function viewReceipt(receiptNo) {
                     </div>
                 </div>
             </div>
-            
             <div class="flex justify-between">
-                <button onclick="closeViewReceiptModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
-                    Close
-                </button>
+                <button onclick="closeViewReceiptModal()"
+                    class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">Close</button>
                 <div class="space-x-3">
-                    <button onclick="downloadReceipt('${receipt.receiptNo}')" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium">
-                        <i class="fas fa-download mr-2"></i>Download PDF
-                    </button>
-                    <button onclick="printReceipt('${receipt.receiptNo}')" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200 font-medium">
+                    <button onclick="printReceipt('${receipt.receiptNo}')"
+                        class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200 font-medium">
                         <i class="fas fa-print mr-2"></i>Print Receipt
                     </button>
                 </div>
             </div>
-        </div>
-    `;
+        </div>`;
 
     modal.classList.add('show');
 }
 
-// Close view receipt modal
 function closeViewReceiptModal() {
-    const modal = document.getElementById('viewReceiptModalOverlay');
-    modal.classList.remove('show');
+    document.getElementById('viewReceiptModalOverlay').classList.remove('show');
 }
 
-// Download receipt
-function downloadReceipt(receiptNo) {
-    showToast(`Downloading receipt ${receiptNo}...`, 'info');
-    // In a real app, this would generate and download a PDF
-}
-
-// Print receipt
 function printReceipt(receiptNo) {
     showToast(`Printing receipt ${receiptNo}...`, 'info');
-    // In a real app, this would open print dialog
+    window.print();
 }
 
-// Collect payment for specific student
-function collectPaymentForStudent(studentId) {
-    openCollectPaymentModal(studentId);
-}
-
-// View student fees details
+// ============================================================================
+//  VIEW STUDENT FEES DETAILS MODAL
+// ============================================================================
 function viewStudentFees(studentId) {
     const student = studentsFeesData.find(s => s.id === studentId);
-    if (!student) {
-        showToast('Student not found!', 'error');
-        return;
-    }
-
-    // Create and show a detailed view modal
+    if (!student) { showToast('Student not found!', 'error'); return; }
     showStudentFeesDetailsModal(student);
 }
 
-// Show student fees details modal
 function showStudentFeesDetailsModal(student) {
+    // Remove any existing detail modal
+    document.querySelector('.fees-detail-modal')?.remove();
+
+    const insts    = student.installments || [];
+    const paidInst = insts.filter(i => i.status === 'paid').length;
+    const pendInst = insts.filter(i => i.status !== 'paid').length;
+    const progress = student.total > 0 ? Math.min((student.paid / student.total) * 100, 100) : 0;
+
+    const instRows = insts.length > 0 ? insts.map((inst, idx) => `
+        <div class="installment-card ${getInstallmentCardClass(inst.status)} mb-3">
+            <div class="flex justify-between items-center">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-medium text-gray-800">Installment ${idx + 1}</span>
+                        <span class="status-badge ${inst.status === 'paid' ? 'status-paid' : inst.status === 'partial' ? 'status-partial' : 'status-unpaid'}" style="font-size:10px;padding:2px 8px;">
+                            ${inst.status.toUpperCase()}
+                        </span>
+                    </div>
+                    <div class="flex items-center space-x-3 mt-1 text-sm text-gray-600 flex-wrap gap-y-1">
+                        <span>Due: ${inst.dueDate ? formatDate(inst.dueDate) : 'N/A'}</span>
+                        ${inst.status === 'paid' && inst.paidDate ? `<span class="text-green-600">• Paid: ${formatDate(inst.paidDate)}</span>` : ''}
+                        ${inst.paymentMode ? `<span>• ${inst.paymentMode}</span>` : ''}
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="font-bold text-gray-800">₹${inst.amount.toLocaleString('en-IN')}</p>
+                    ${inst.paid > 0 ? `<p class="text-sm text-green-600">Paid: ₹${inst.paid.toLocaleString('en-IN')}</p>` : ''}
+                    ${(inst.amount - (inst.paid||0)) > 0
+                        ? `<p class="text-sm text-red-600">Remaining: ₹${(inst.amount-(inst.paid||0)).toLocaleString('en-IN')}</p>`
+                        : ''}
+                </div>
+            </div>
+        </div>`) .join('')
+        : '<p class="text-gray-500 text-center py-4">No installments created</p>';
+
     const modal = document.createElement('div');
-    modal.className = 'modal-overlay show';
+    modal.className = 'modal-overlay show fees-detail-modal';
     modal.innerHTML = `
         <div class="bg-white rounded-xl shadow-2xl modal-content w-full max-w-4xl">
             <div class="p-6">
                 <div class="flex justify-between items-center mb-6">
-                    <h3 class="text-xl font-bold text-gray-800">Fees Details - ${student.name}</h3>
-                    <button onclick="closeModal(this)" class="text-gray-500 hover:text-gray-700">
+                    <h3 class="text-xl font-bold text-gray-800">Fees Details — ${student.name}</h3>
+                    <button onclick="this.closest('.fees-detail-modal').remove()" class="text-gray-500 hover:text-gray-700">
                         <i class="fas fa-times text-xl"></i>
                     </button>
                 </div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+
+                <!-- Student + Fees Summary -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
                         <h4 class="font-semibold text-gray-800 mb-3">Student Information</h4>
-                        <div class="space-y-2">
+                        <div class="space-y-1 text-sm">
                             <p><span class="font-medium text-gray-700">Name:</span> ${student.name}</p>
                             <p><span class="font-medium text-gray-700">Student ID:</span> ${student.id}</p>
-                            <p><span class="font-medium text-gray-700">Class:</span> ${student.class} - Section ${student.section}</p>
-                            <p><span class="font-medium text-gray-700">Parent:</span> ${student.parent}</p>
+                            <p><span class="font-medium text-gray-700">Class:</span> ${student.class} — Section ${student.section}</p>
+                            <p><span class="font-medium text-gray-700">Academic Year:</span> ${student.academicYear}</p>
                         </div>
                     </div>
-                    
                     <div class="bg-green-50 border border-green-200 rounded-lg p-4">
-                        <h4 class="font-semibold text-gray-800 mb-3">Fees Summary</h4>
-                        <div class="space-y-2">
-                            <p><span class="font-medium text-gray-700">Total Fees:</span> ₹${student.total.toLocaleString()}</p>
-                            <p><span class="font-medium text-green-600">Paid Amount:</span> ₹${student.paid.toLocaleString()}</p>
-                            <p><span class="font-medium ${student.balance > 0 ? 'text-red-600' : 'text-green-600'}">Balance:</span> ₹${student.balance.toLocaleString()}</p>
+                        <h4 class="font-semibold text-gray-800 mb-3">Fee Summary</h4>
+                        <div class="space-y-1 text-sm">
+                            <p><span class="font-medium text-gray-700">Total Fees:</span> ₹${student.total.toLocaleString('en-IN')}</p>
+                            <p><span class="font-medium text-gray-700">Initial Paid:</span> <span class="text-green-600 font-semibold">₹${student.initialAmount.toLocaleString('en-IN')}</span></p>
+                            <p><span class="font-medium text-gray-700">Total Paid:</span> <span class="text-green-600 font-semibold">₹${student.paid.toLocaleString('en-IN')}</span></p>
+                            <p><span class="font-medium text-gray-700">Balance:</span> <span class="${student.balance > 0 ? 'text-red-600' : 'text-green-600'} font-semibold">₹${student.balance.toLocaleString('en-IN')}</span></p>
                             <p><span class="font-medium text-gray-700">Status:</span> <span class="status-badge ${getStatusClass(student.status)}">${student.status}</span></p>
                         </div>
                     </div>
                 </div>
-                
-                <!-- Installment Details -->
-                <div class="mb-8">
-                    <h4 class="font-semibold text-gray-800 mb-4">Installment Details</h4>
-                    ${student.installments && student.installments.length > 0 ? 
-                        student.installments.map((installment, index) => `
-                            <div class="installment-card ${getInstallmentCardClass(installment.status)} mb-3">
-                                <div class="flex justify-between items-center">
-                                    <div>
-                                        <p class="font-medium text-gray-800">Installment ${index + 1}</p>
-                                        <div class="flex items-center space-x-3 mt-1">
-                                            <span class="text-sm ${getInstallmentStatusColor(installment.status)}">
-                                                ${installment.status.toUpperCase()}
-                                            </span>
-                                            <span class="text-xs text-gray-500">•</span>
-                                            <span class="text-sm text-gray-600">Due: ${formatDate(installment.dueDate)}</span>
-                                            <span class="text-xs text-gray-500">•</span>
-                                            <span class="text-sm font-medium">Amount: ₹${installment.amount.toLocaleString()}</span>
-                                        </div>
-                                    </div>
-                                    <div class="text-right">
-                                        ${installment.paid ? `<p class="text-sm text-green-600">Paid: ₹${installment.paid.toLocaleString()}</p>` : ''}
-                                        ${(installment.amount - (installment.paid || 0)) > 0 ? 
-                                            `<p class="text-sm text-red-600">Remaining: ₹${(installment.amount - (installment.paid || 0)).toLocaleString()}</p>` : 
-                                            ''}
-                                    </div>
-                                </div>
-                            </div>
-                        `).join('') :
-                        '<p class="text-gray-500 text-center py-4">No installments created</p>'
-                    }
+
+                <!-- Fee Breakdown -->
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
+                    <h4 class="font-semibold text-gray-800 mb-3">Fee Breakdown</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                        <div class="bg-white rounded-lg p-3 text-center border border-gray-200">
+                            <p class="text-gray-500 text-xs">Admission</p>
+                            <p class="font-bold text-gray-800">₹${student.admissionFees.toLocaleString('en-IN')}</p>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 text-center border border-gray-200">
+                            <p class="text-gray-500 text-xs">Uniform</p>
+                            <p class="font-bold text-gray-800">₹${student.uniformFees.toLocaleString('en-IN')}</p>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 text-center border border-gray-200">
+                            <p class="text-gray-500 text-xs">Books</p>
+                            <p class="font-bold text-gray-800">₹${student.bookFees.toLocaleString('en-IN')}</p>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 text-center border border-gray-200">
+                            <p class="text-gray-500 text-xs">Tuition</p>
+                            <p class="font-bold text-gray-800">₹${student.tuitionFees.toLocaleString('en-IN')}</p>
+                        </div>
+                    </div>
                 </div>
-                
-                <!-- Payment Progress -->
-                <div class="mb-8">
+
+                <!-- Installments -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="font-semibold text-gray-800">Installment Details (${insts.length})</h4>
+                        <div class="flex gap-2">
+                            <span style="background:#d1fae5;color:#065f46;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;">✓ ${paidInst} Paid</span>
+                            ${pendInst > 0 ? `<span style="background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;">⏳ ${pendInst} Pending</span>` : ''}
+                        </div>
+                    </div>
+                    ${instRows}
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mb-6">
                     <h4 class="font-semibold text-gray-800 mb-3">Payment Progress</h4>
                     <div class="bg-gray-100 rounded-lg p-4">
                         <div class="flex justify-between mb-2">
                             <span class="text-sm font-medium text-gray-700">Payment Completion</span>
-                            <span class="text-sm font-medium text-gray-700">${Math.round((student.paid / student.total) * 100)}%</span>
+                            <span class="text-sm font-medium text-gray-700">${Math.round(progress)}%</span>
                         </div>
                         <div class="progress-bar w-full h-4">
-                            <div class="progress-fill ${student.balance <= 0 ? 'bg-green-500' : 'bg-yellow-500'}" 
-                                 style="width: ${Math.min((student.paid / student.total) * 100, 100)}%"></div>
+                            <div class="progress-fill ${student.balance <= 0 ? 'bg-green-500' : 'bg-yellow-500'}"
+                                 style="width:${progress}%"></div>
                         </div>
                         <div class="flex justify-between mt-2 text-sm text-gray-600">
                             <span>₹0</span>
-                            <span>₹${student.total.toLocaleString()}</span>
+                            <span>₹${student.total.toLocaleString('en-IN')}</span>
                         </div>
                     </div>
                 </div>
-                
+
                 <!-- Payment History -->
-                <div class="mb-8">
-                    <div class="flex justify-between items-center mb-4">
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-3">
                         <h4 class="font-semibold text-gray-800">Payment History</h4>
-                        <button onclick="closeDetailsAndOpenCollectPayment('${student.id}')" class="px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 text-sm font-medium">
+                        <button onclick="closeDetailsAndOpenCollectPayment('${student.id}')"
+                            class="px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 text-sm font-medium">
                             <i class="fas fa-money-bill-wave mr-2"></i>Collect Payment
                         </button>
                     </div>
-                    
                     <div class="overflow-x-auto rounded-lg border border-gray-200">
                         <table class="w-full">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Receipt No</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Method</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Receipt No</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Amount</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Method</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200">
@@ -1453,365 +1252,127 @@ function showStudentFeesDetailsModal(student) {
                         </table>
                     </div>
                 </div>
-                
+
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-                    <button onclick="closeModal(this)" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">
-                        Close
-                    </button>
-                    <button onclick="printStudentFeesReport('${student.id}')" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium">
+                    <button onclick="this.closest('.fees-detail-modal').remove()"
+                        class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium">Close</button>
+                    <button onclick="printStudentFeesReport('${student.id}')"
+                        class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium">
                         <i class="fas fa-print mr-2"></i>Print Report
                     </button>
                 </div>
             </div>
-        </div>
-    `;
+        </div>`;
 
     document.body.appendChild(modal);
 }
 
-// Add this function to close details modal and open collect payment
 function closeDetailsAndOpenCollectPayment(studentId) {
-    // Find and close the current details modal
-    const detailsModal = document.querySelector('.modal-overlay.show');
-    if (detailsModal) {
-        detailsModal.classList.remove('show');
-        setTimeout(() => {
-            detailsModal.remove();
-        }, 300);
-    }
-    
-    // Open collect payment modal
-    setTimeout(() => {
-        openCollectPaymentModal(studentId);
-    }, 350);
+    document.querySelector('.fees-detail-modal')?.remove();
+    setTimeout(() => openCollectPaymentModal(studentId), 100);
 }
 
-// Helper function to generate payment history HTML
 function generatePaymentHistory(studentId) {
-    // Filter receipts for this student
-    const studentReceipts = receiptsData.filter(r => r.studentId === studentId);
-
+    const studentReceipts = receiptsData.filter(r => r.studentId === studentId).slice(0, 5);
     if (studentReceipts.length === 0) {
-        return `
-            <tr>
-                <td colspan="5" class="px-4 py-6 text-center text-gray-500">
-                    <i class="fas fa-receipt text-3xl mb-3"></i>
-                    <p>No payment history found</p>
-                </td>
-            </tr>
-        `;
+        return `<tr><td colspan="5" class="px-4 py-6 text-center text-gray-500">
+            <i class="fas fa-receipt text-3xl mb-3 block"></i>No payment history found</td></tr>`;
     }
-
-    // Return only the last 5 receipts for the modal
-    const recentReceipts = studentReceipts.slice(0, 5);
-
-    return recentReceipts.map(receipt => `
+    return studentReceipts.map(r => `
         <tr class="hover:bg-gray-50">
-            <td class="px-4 py-3 text-sm font-medium text-blue-600">${receipt.receiptNo}</td>
-            <td class="px-4 py-3 text-sm text-gray-700">${receipt.date}</td>
-            <td class="px-4 py-3 text-sm font-medium text-green-600">₹${receipt.amount.toLocaleString()}</td>
+            <td class="px-4 py-3 text-sm font-medium text-blue-600">${r.receiptNo}</td>
+            <td class="px-4 py-3 text-sm text-gray-700">${r.date}</td>
+            <td class="px-4 py-3 text-sm font-medium text-green-600">₹${Number(r.amount).toLocaleString('en-IN')}</td>
             <td class="px-4 py-3 text-sm text-gray-700">
-                <span class="inline-flex items-center">
-                    <i class="fas fa-${getPaymentMethodIcon(receipt.method)} mr-2"></i>
-                    ${receipt.method}
-                </span>
+                <i class="fas fa-${getPaymentMethodIcon(r.method)} mr-2"></i>${r.method}
             </td>
-            <td class="px-4 py-3">
-                <span class="status-badge status-paid">Paid</span>
-            </td>
-        </tr>
-    `).join('');
+            <td class="px-4 py-3"><span class="status-badge status-paid">Paid</span></td>
+        </tr>`).join('');
 }
 
-// Close modal function
-function closeModal(button) {
-    const modal = button.closest('.modal-overlay');
-    if (modal) {
-        modal.classList.remove('show');
-        setTimeout(() => {
-            modal.remove();
-        }, 300);
-    }
-}
+// ============================================================================
+//  MISC
+// ============================================================================
+function collectPaymentForStudent(studentId) { openCollectPaymentModal(studentId); }
 
-// Print student fees report
-function printStudentFeesReport(studentId) {
-    const student = studentsFeesData.find(s => s.id === studentId);
-    if (!student) return;
-
-    showToast(`Printing fees report for ${student.name}`, 'info');
-    // In a real app, this would open a print dialog with the student's fees report
-}
-
-// Send reminder
 function sendReminder(studentId) {
-    const student = studentsFeesData.find(s => s.id === studentId);
-    if (!student) return;
-
-    showToast(`Reminder sent to ${student.parent} for ${student.name}'s fees`, 'success');
+    const s = studentsFeesData.find(s => s.id === studentId);
+    if (!s) return;
+    showToast(`📨 Reminder sent for ${s.name}'s pending fees of ₹${s.balance.toLocaleString('en-IN')}`, 'success');
 }
 
-// Generate report
-function generateReport() {
-    const reportType = document.getElementById('reportType').value;
-    showToast(`Generating ${reportType} report...`, 'info');
+function printStudentFeesReport(studentId) {
+    const s = studentsFeesData.find(s => s.id === studentId);
+    if (!s) return;
+    showToast(`Printing fees report for ${s.name}`, 'info');
+    window.print();
+}
 
-    // In a real app, this would generate and display the report
+function generateReport() {
+    const type = document.getElementById('reportType').value;
+    showToast(`Generating ${type} report...`, 'info');
     document.getElementById('reportResults').classList.remove('hidden');
 }
 
-// Reset report filters
 function resetReportFilters() {
-    // Reset report type to default
-    document.getElementById('reportType').value = 'collection';
-
-    // Reset academic year to default
-    document.getElementById('reportAcademicYear').value = '2024-2025';
-
-    // Reset date range to default (April 1, 2024 to September 30, 2024)
-    const dateRangeInput = document.getElementById('reportDateRange');
-
-    // If using flatpickr, we need to access the flatpickr instance
-    const fp = dateRangeInput._flatpickr;
-    if (fp) {
-        fp.clear();
-        fp.setDate(["2024-04-01", "2024-09-30"], true);
-    } else {
-        // Fallback if flatpickr is not initialized
-        dateRangeInput.value = "2024-04-01 to 2024-09-30";
-    }
-
-    // Hide any existing report results
+    document.getElementById('reportType').value          = 'collection';
+    document.getElementById('reportAcademicYear').value  = '2024-2025';
+    const fp = document.getElementById('reportDateRange')._flatpickr;
+    if (fp) { fp.clear(); fp.setDate(['2024-04-01','2024-09-30'], true); }
     document.getElementById('reportResults').classList.add('hidden');
-
-    // Show toast notification
-    showToast('Report filters have been reset to default values', 'success');
+    showToast('Report filters reset', 'success');
 }
 
-// Export report
-function exportReport() {
-    showToast('Exporting report data...', 'info');
-}
+function exportReport()    { showToast('Exporting report data...', 'info'); }
+function exportFeesData()  { showToast('Exporting fees data to Excel...', 'info'); }
 
-// Export fees data
-function exportFeesData() {
-    showToast('Exporting fees data to Excel...', 'info');
-}
-
-// Update fees stats
-function updateFeesStats() {
-    // Calculate totals
-    let totalCollected = 0;
-    let totalPending = 0;
-
-    studentsFeesData.forEach(student => {
-        totalCollected += student.paid;
-        if (student.balance > 0) {
-            totalPending += student.balance;
-        }
-    });
-
-    // Update UI
-    document.getElementById('totalFeesCollected').textContent = '₹' + totalCollected.toLocaleString();
-    document.getElementById('pendingPayments').textContent = '₹' + totalPending.toLocaleString();
-}
-
-// Show toast notification
-function showToast(message, type = 'info') {
-    const toastContainer = document.getElementById('toastContainer');
-
-    const toast = document.createElement('div');
-    toast.className = `toast ${type === 'success' ? 'bg-green-100 border border-green-200 text-green-800' :
-        type === 'error' ? 'bg-red-100 border border-red-200 text-red-800' :
-            'bg-blue-100 border border-blue-200 text-blue-800'}`;
-
-    toast.innerHTML = `
-        <div class="flex items-center">
-            <i class="fas ${type === 'success' ? 'fa-check-circle' :
-        type === 'error' ? 'fa-exclamation-circle' :
-            'fa-info-circle'} mr-3"></i>
-            <div>${message}</div>
-        </div>
-    `;
-
-    toastContainer.appendChild(toast);
-
-    // Show toast
-    setTimeout(() => {
-        toast.classList.add('show');
-    }, 10);
-
-    // Remove toast after 5 seconds
-    setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => {
-            toast.remove();
-        }, 300);
-    }, 5000);
-}
-
-// Show/hide loading overlay
-function showLoading(show) {
-    const loadingOverlay = document.getElementById('loadingOverlay');
-    if (show) {
-        loadingOverlay.classList.remove('hidden');
-    } else {
-        loadingOverlay.classList.add('hidden');
-    }
-}
-
-// Get status class for badges
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 function getStatusClass(status) {
-    switch (status) {
-        case 'Paid': return 'status-paid';
-        case 'Partial Paid': return 'status-partial';
-        case 'Unpaid': return 'status-unpaid';
-        default: return 'status-pending';
-    }
+    if (status === 'Paid')         return 'status-paid';
+    if (status === 'Partial Paid') return 'status-partial';
+    if (status === 'Overdue')      return 'status-overdue';
+    return 'status-unpaid';
 }
 
-// Get payment method icon
 function getPaymentMethodIcon(method) {
-    switch (method.toLowerCase()) {
-        case 'cash': return 'money-bill-wave';
-        case 'online': return 'university';
-        default: return 'money-bill-wave';
-    }
+    const m = (method || '').toLowerCase();
+    if (m === 'cash') return 'money-bill-wave';
+    if (m === 'online' || m === 'upi' || m === 'neft') return 'university';
+    return 'money-bill-wave';
 }
 
-// Get payment method color
 function getPaymentMethodColor(method) {
-    switch (method.toLowerCase()) {
-        case 'cash': return { bg: 'bg-green-100', text: 'text-green-600' };
-        case 'online': return { bg: 'bg-purple-100', text: 'text-purple-600' };
-        default: return { bg: 'bg-green-100', text: 'text-green-600' };
-    }
+    const m = (method || '').toLowerCase();
+    if (m === 'online' || m === 'upi' || m === 'neft')
+        return { bg: 'bg-purple-100', text: 'text-purple-600' };
+    return { bg: 'bg-green-100', text: 'text-green-600' };
 }
 
-// Get installment status color
 function getInstallmentStatusColor(status) {
-    switch (status) {
-        case 'paid': return 'text-green-600';
-        case 'partial': return 'text-yellow-600';
-        case 'unpaid': return 'text-red-600';
-        default: return 'text-gray-600';
-    }
+    if (status === 'paid')    return 'text-green-600';
+    if (status === 'partial') return 'text-yellow-600';
+    return 'text-red-600';
 }
 
-// Get installment card class
 function getInstallmentCardClass(status) {
-    switch (status) {
-        case 'paid': return 'paid';
-        case 'partial': return 'partial';
-        case 'unpaid': return 'unpaid';
-        default: return '';
-    }
+    if (status === 'paid')    return 'paid';
+    if (status === 'partial') return 'partial';
+    return 'unpaid';
 }
 
-// Format date
 function formatDate(dateString) {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-    });
+    if (!dateString) return 'N/A';
+    try {
+        return new Date(dateString).toLocaleDateString('en-IN', {
+            day: '2-digit', month: 'short', year: 'numeric'
+        });
+    } catch { return dateString; }
 }
 
-// Sample data for demonstration with installments
-function getSampleStudentsFeesData() {
-    return [
-        {
-            id: 'STU2024001', 
-            name: 'Rohan Sharma', 
-            parent: 'Mr. Sharma', 
-            class: '10', 
-            section: 'A', 
-            total: 50000, 
-            paid: 50000, 
-            balance: 0, 
-            status: 'Paid',
-            installments: [
-                { amount: 20000, dueDate: '2024-04-15', status: 'paid', paid: 20000 },
-                { amount: 15000, dueDate: '2024-06-15', status: 'paid', paid: 15000 },
-                { amount: 15000, dueDate: '2024-08-15', status: 'paid', paid: 15000 }
-            ]
-        },
-        {
-            id: 'STU2024002', 
-            name: 'Priya Patel', 
-            parent: 'Mrs. Patel', 
-            class: '8', 
-            section: 'B', 
-            total: 45000, 
-            paid: 25000, 
-            balance: 20000, 
-            status: 'Partial Paid',
-            installments: [
-                { amount: 15000, dueDate: '2024-04-15', status: 'paid', paid: 15000 },
-                { amount: 15000, dueDate: '2024-06-15', status: 'partial', paid: 10000 },
-                { amount: 15000, dueDate: '2024-08-15', status: 'unpaid', paid: 0 }
-            ]
-        },
-        {
-            id: 'STU2024003', 
-            name: 'Aarav Singh', 
-            parent: 'Mr. Singh', 
-            class: '6', 
-            section: 'C', 
-            total: 40000, 
-            paid: 0, 
-            balance: 40000, 
-            status: 'Unpaid',
-            installments: [
-                { amount: 15000, dueDate: '2024-04-15', status: 'unpaid', paid: 0 },
-                { amount: 15000, dueDate: '2024-06-15', status: 'unpaid', paid: 0 },
-                { amount: 10000, dueDate: '2024-08-15', status: 'unpaid', paid: 0 }
-            ]
-        },
-        {
-            id: 'STU2024004', 
-            name: 'Neha Gupta', 
-            parent: 'Mr. Gupta', 
-            class: '9', 
-            section: 'A', 
-            total: 48000, 
-            paid: 24000, 
-            balance: 24000, 
-            status: 'Partial Paid',
-            installments: [
-                { amount: 16000, dueDate: '2024-04-15', status: 'paid', paid: 16000 },
-                { amount: 16000, dueDate: '2024-06-15', status: 'partial', paid: 8000 },
-                { amount: 16000, dueDate: '2024-08-15', status: 'unpaid', paid: 0 }
-            ]
-        },
-        {
-            id: 'STU2024005', 
-            name: 'Aditya Verma', 
-            parent: 'Mrs. Verma', 
-            class: '7', 
-            section: 'B', 
-            total: 42000, 
-            paid: 21000, 
-            balance: 21000, 
-            status: 'Partial Paid',
-            installments: [
-                { amount: 14000, dueDate: '2024-04-15', status: 'paid', paid: 14000 },
-                { amount: 14000, dueDate: '2024-06-15', status: 'partial', paid: 7000 },
-                { amount: 14000, dueDate: '2024-08-15', status: 'unpaid', paid: 0 }
-            ]
-        }
-    ];
-}
-
-function getSampleReceiptsData() {
-    return [
-        { receiptNo: 'F20240018', studentName: 'Rohan Sharma', studentId: 'STU2024001', class: '10-A', amount: 12500, date: '15 Apr 2024', method: 'Cash', chequeNo: '', bankName: '', transactionId: '', installmentNumber: 1 },
-        { receiptNo: 'F20240017', studentName: 'Priya Patel', studentId: 'STU2024002', class: '8-B', amount: 8000, date: '14 Apr 2024', method: 'Online', chequeNo: '', bankName: 'State Bank', transactionId: 'TXN78901234', installmentNumber: 2 },
-        { receiptNo: 'F20240016', studentName: 'Aarav Singh', studentId: 'STU2024003', class: '6-C', amount: 15000, date: '13 Apr 2024', method: 'Online', chequeNo: '', bankName: 'HDFC Bank', transactionId: 'TXN78901235', installmentNumber: 1 },
-        { receiptNo: 'F20240015', studentName: 'Neha Gupta', studentId: 'STU2024004', class: '9-A', amount: 10500, date: '12 Apr 2024', method: 'Cash', chequeNo: '', bankName: '', transactionId: '', installmentNumber: 1 },
-        { receiptNo: 'F20240014', studentName: 'Aditya Verma', studentId: 'STU2024005', class: '7-B', amount: 8500, date: '10 Apr 2024', method: 'Cash', chequeNo: '', bankName: '', transactionId: '', installmentNumber: 2 },
-        { receiptNo: 'F20240013', studentName: 'Sanya Reddy', studentId: 'STU2024006', class: '5-A', amount: 6200, date: '8 Apr 2024', method: 'Online', chequeNo: '', bankName: 'ICICI Bank', transactionId: 'TXN78901236', installmentNumber: 1 }
-    ];
+function getCurrentAcademicYear() {
+    const now   = new Date();
+    const year  = now.getFullYear();
+    const month = now.getMonth() + 1;
+    return month >= 4 ? `${year}-${year+1}` : `${year-1}-${year}`;
 }

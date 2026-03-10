@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,8 +11,7 @@
     <style>
         /* ============================================================================
            MODERN MINIMAL ADMIN DASHBOARD STYLES - 2025/2026 STYLE
-           ========================================================================== */
-
+           =========================================================================== */
         :root {
             --primary: #4376ed;
             --primary-dark: #f59e0b;
@@ -738,44 +736,22 @@
                     <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Search Students</label>
-                                <div class="relative">
-                                    <input type="text" id="searchStudent" placeholder="Name, ID, or Parent..."
-                                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
-                                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
-                                </div>
-                            </div>
-
-                            <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">Class</label>
+                                <!-- Class dropdown (data will come from backend API) -->
                                 <select id="filterClass"
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                                     <option value="">All Classes</option>
-                                    <option value="Play Group">Play Group</option>
-                                    <option value="Nursery">Nursery</option>
-                                    <option value="LKG">LKG</option>
-                                    <option value="UKG">UKG</option>
-                                    <option value="1">Class 1</option>
-                                    <option value="2">Class 2</option>
-                                    <option value="3">Class 3</option>
-                                    <option value="4">Class 4</option>
-                                    <option value="5">Class 5</option>
-                                    <option value="6">Class 6</option>
-                                    <option value="7">Class 7</option>
-                                    <option value="8">Class 8</option>
-                                    <option value="9">Class 9</option>
-                                    <option value="10">Class 10</option>
+                                    <!-- Classes will be added dynamically -->
                                 </select>
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Fee Status</label>
-                                <select id="filterFeeStatus"
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
-                                    <option value="">All Status</option>
-                                    <option value="paid">Fully Paid</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="partial">Partially Paid</option>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Section</label>
+                                <!-- Section dropdown (data will come dynamically from same API) -->
+                                <select id="filterSection"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                    <option value="">All Sections</option>
+                                    <!-- Sections will be added dynamically -->
                                 </select>
                             </div>
 
@@ -787,6 +763,15 @@
                                     <option value="active">Active</option>
                                     <option value="inactive">Inactive</option>
                                 </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Search Students</label>
+                                <div class="relative">
+                                    <input type="text" id="searchStudent" placeholder="Name, ID, or Parent..."
+                                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2322,10 +2307,16 @@
         // Optional: show your main content only after check
         // document.getElementById('protectedContent')?.classList.remove('hidden');
     });
+
+    
 </script>
+    <!-- <script src="/student-management/student-management.js"></script>
+    <script src="/logout/logout.js"></script> -->
+
+   <script src="/student-management/student-service.js"></script>
+    <script src="/fees-management/fees-service.js"></script>
+    <script src="/fees-management/transaction-service.js"></script>
     <script src="/student-management/student-management.js"></script>
     <script src="/logout/logout.js"></script>
-
 </body>
-
 </html>
